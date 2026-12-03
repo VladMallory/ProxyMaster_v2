@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	platform "github.com/VladMallory/ProxyMaster_v2/internal/platform/postgres"
 	platformremnawave "github.com/VladMallory/ProxyMaster_v2/internal/platform/remnawave"
 	platformtg "github.com/VladMallory/ProxyMaster_v2/internal/platform/telegram"
+	"github.com/VladMallory/ProxyMaster_v2/internal/subnotification"
 	"github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/device"
 	telegramdevice "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/device/adapter/inbound/telegram"
 	devicepostgres "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/device/adapter/outbound/postgres"
@@ -190,7 +192,10 @@ func newApp() (app, error) {
 	workerDone := make(chan struct{})
 	go func() {
 		defer close(workerDone)
-		deviceUseCase.RunExpiryWorker(workerCtx, device.DefaultExpiryInterval)
+		var workers sync.WaitGroup
+		workers.Go(func() { deviceUseCase.RunExpiryWorker(workerCtx, device.DefaultExpiryInterval) })
+		workers.Go(func() { subnotification.Run(workerCtx, db, remnawavePlatform, cfg.RemnawaveAPIKey, distSender) })
+		workers.Wait()
 	}()
 
 	// === SUPPORTBTN ===
