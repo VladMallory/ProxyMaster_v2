@@ -10,6 +10,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/VladMallory/ProxyMaster_v2/internal/config"
 	"github.com/VladMallory/ProxyMaster_v2/internal/payment/autopay"
 )
 
@@ -18,7 +19,9 @@ func main() {
 	months := flag.Int("months", 1, "срок подписки при привязке")
 	flag.Parse()
 
-	cfg, err := autopay.LoadConfig()
+	appCfg := config.Load()
+
+	cfg, err := autopay.LoadConfig(appCfg)
 	if err != nil {
 		log.Fatal(err)
 	}

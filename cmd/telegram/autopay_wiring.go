@@ -20,7 +20,7 @@ func init() {
 		cfg config.Config,
 		db *sql.DB,
 	) paymentsvc.PaymentService {
-		return withAutopay(ctx, db, func() paymentsvc.PaymentService {
+		return withAutopay(ctx, cfg, db, func() paymentsvc.PaymentService {
 			return newDefaultPaymentService(cfg)
 		})
 	}
@@ -28,14 +28,15 @@ func init() {
 
 func withAutopay(
 	ctx context.Context,
+	appCfg config.Config,
 	db *sql.DB,
 	fallback func() paymentsvc.PaymentService,
 ) paymentsvc.PaymentService {
-	if !autopay.Enabled() {
+	if !autopay.Enabled(appCfg) {
 		return fallback()
 	}
 
-	cfg, err := autopay.LoadConfig()
+	cfg, err := autopay.LoadConfig(appCfg)
 	if err != nil {
 		log.Printf("автоплатёж выключен: %v", err)
 
@@ -55,9 +56,10 @@ func withAutopay(
 // newAutopayButton кнопка отключения автоплатежа для меню и экрана тарифов.
 func newAutopayButton(
 	ctx context.Context,
+	appCfg config.Config,
 	db *sql.DB,
 ) (*autopay.Contributor, telegramhandler.AutopayButton) {
-	if !autopay.Enabled() {
+	if !autopay.Enabled(appCfg) {
 		return nil, nil
 	}
 

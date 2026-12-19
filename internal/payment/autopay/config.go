@@ -2,13 +2,9 @@ package autopay
 
 import (
 	"errors"
-	"io/fs"
-	"net/url"
-	"os"
-	"strconv"
 	"strings"
 
-	"github.com/joho/godotenv"
+	"github.com/VladMallory/ProxyMaster_v2/internal/config"
 )
 
 type Config struct {
@@ -24,36 +20,22 @@ type Config struct {
 	PricePerMonth int
 }
 
-func Enabled() bool {
-	return strings.EqualFold(os.Getenv("YOOKASSA_AUTOPAY"), "true")
+func Enabled(appCfg config.Config) bool {
+	return strings.EqualFold(appCfg.YookassaAutopay, "true")
 }
 
-func LoadConfig() (Config, error) {
-	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return Config{}, err
-	}
-
-	price, err := strconv.Atoi(os.Getenv("PRICE_PER_MONTH"))
-	if err != nil {
-		return Config{}, errors.New("PRICE_PER_MONTH должен быть числом")
-	}
-
-	panelBase, panelKey, err := parsePanel(os.Getenv("REMNA_PANEL"))
-	if err != nil {
-		return Config{}, err
-	}
-
+func LoadConfig(appCfg config.Config) (Config, error) {
 	cfg := Config{
-		Autopay:       Enabled(),
-		DatabaseURL:   os.Getenv("DATABASE_URL"),
-		ShopID:        os.Getenv("YOUKASSA_SHOP_ID"),
-		SecretKey:     os.Getenv("YOUKASSA_SECRET_KEY"),
-		ReturnURL:     os.Getenv("YOUKASSA_RETURN_URL"),
-		PanelBaseURL:  panelBase,
-		PanelAPIKey:   panelKey,
-		PanelToken:    os.Getenv("REMNA_TOKEN"),
-		TelegramToken: os.Getenv("TELEGRAM_TOKEN"),
-		PricePerMonth: price,
+		Autopay:       Enabled(appCfg),
+		DatabaseURL:   appCfg.DatabaseURL,
+		ShopID:        appCfg.YookassaShopID,
+		SecretKey:     appCfg.YookassaSecretKey,
+		ReturnURL:     appCfg.YookassaReturnURL,
+		PanelBaseURL:  appCfg.RemnawaveBaseURL,
+		PanelAPIKey:   appCfg.RemnawaveAPIKey,
+		PanelToken:    appCfg.RemnawaveToken,
+		TelegramToken: appCfg.TelegramToken,
+		PricePerMonth: appCfg.PricePerMonth,
 	}
 
 	switch {
@@ -68,19 +50,4 @@ func LoadConfig() (Config, error) {
 	}
 
 	return cfg, nil
-}
-
-func parsePanel(raw string) (string, string, error) {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "", "", err
-	}
-
-	if u.Scheme == "" || u.Host == "" || u.RawQuery == "" {
-		return "", "", errors.New("REMNA_PANEL должен содержать схему, хост и ключ")
-	}
-
-	base := url.URL{Scheme: u.Scheme, Host: u.Host}
-
-	return base.String(), u.RawQuery, nil
 }

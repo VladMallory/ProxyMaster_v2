@@ -31,6 +31,11 @@ type Config struct {
 	PlategaMerchantID string `env:"PLATEGA_MERCHANT_ID"`
 	PlategaSecret     string `env:"PLATEGA_API_KEY"`
 	PlategaReturnURL  string `env:"PLATEGA_RETURN_URL"`
+	// YOOKASSA AUTOPAY
+	YookassaAutopay   string `env:"YOOKASSA_AUTOPAY"    envDefault:"false"`
+	YookassaShopID    string `env:"YOUKASSA_SHOP_ID"`
+	YookassaSecretKey string `env:"YOUKASSA_SECRET_KEY"`
+	YookassaReturnURL string `env:"YOUKASSA_RETURN_URL"`
 
 	DatabaseURL string `env:"DATABASE_URL" envDefault:"postgres://app:change_me@localhost:5432/app?sslmode=disable"`
 

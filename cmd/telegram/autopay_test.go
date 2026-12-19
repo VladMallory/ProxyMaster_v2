@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/VladMallory/ProxyMaster_v2/internal/config"
 	paymentsvc "github.com/VladMallory/ProxyMaster_v2/internal/payment/service"
 )
 
@@ -33,23 +34,24 @@ func fallbackFunc(svc *stubPaymentService) func() paymentsvc.PaymentService {
 }
 
 func TestWithAutopay_DisabledReturnsFallback(t *testing.T) {
-	t.Setenv("YOOKASSA_AUTOPAY", "false")
-
+	appCfg := config.Config{YookassaAutopay: "false"}
 	fallback := &stubPaymentService{id: "fallback"}
 
-	require.Same(t, fallback, withAutopay(context.Background(), nil, fallbackFunc(fallback)))
+	require.Same(t, fallback, withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)))
 }
 
 func TestWithAutopay_BrokenConfigReturnsFallback(t *testing.T) {
-	t.Setenv("YOOKASSA_AUTOPAY", "true")
-	t.Setenv("DATABASE_URL", "")
-	t.Setenv("YOUKASSA_SHOP_ID", "shop")
-	t.Setenv("YOUKASSA_SECRET_KEY", "secret")
-	t.Setenv("REMNA_PANEL", "https://panel.example?key=abc")
-	t.Setenv("REMNA_TOKEN", "token")
-	t.Setenv("PRICE_PER_MONTH", "100")
-
+	appCfg := config.Config{
+		YookassaAutopay:   "true",
+		DatabaseURL:       "",
+		YookassaShopID:    "shop",
+		YookassaSecretKey: "secret",
+		RemnawaveBaseURL:  "https://panel.example",
+		RemnawaveAPIKey:   "key=abc",
+		RemnawaveToken:    "token",
+		PricePerMonth:     100,
+	}
 	fallback := &stubPaymentService{id: "fallback"}
 
-	require.Same(t, fallback, withAutopay(context.Background(), nil, fallbackFunc(fallback)))
+	require.Same(t, fallback, withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)))
 }
