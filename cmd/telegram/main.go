@@ -22,6 +22,7 @@ import (
 	disttg "github.com/VladMallory/ProxyMaster_v2/internal/distribution/adapter/inbound/telegram"
 	distremnawave "github.com/VladMallory/ProxyMaster_v2/internal/distribution/adapter/outbound/remnawave"
 	disttelegram "github.com/VladMallory/ProxyMaster_v2/internal/distribution/adapter/outbound/telegram"
+	"github.com/VladMallory/ProxyMaster_v2/internal/nodemonitor"
 	telegramhandler "github.com/VladMallory/ProxyMaster_v2/internal/payment/adapter/inbound/telegram"
 	"github.com/VladMallory/ProxyMaster_v2/internal/payment/adapter/outbound/fake"
 	"github.com/VladMallory/ProxyMaster_v2/internal/payment/adapter/outbound/platega"
@@ -193,8 +194,27 @@ func newApp() (app, error) {
 	go func() {
 		defer close(workerDone)
 		var workers sync.WaitGroup
-		workers.Go(func() { deviceUseCase.RunExpiryWorker(workerCtx, device.DefaultExpiryInterval) })
-		workers.Go(func() { subnotification.Run(workerCtx, db, remnawavePlatform, cfg.RemnawaveAPIKey, distSender) })
+
+		workers.Go(
+			func() {
+				deviceUseCase.RunExpiryWorker(workerCtx, device.DefaultExpiryInterval)
+			},
+		)
+		workers.Go(
+			func() {
+				subnotification.Run(
+					workerCtx,
+					db,
+					remnawavePlatform,
+					cfg.RemnawaveAPIKey,
+					distSender,
+				)
+			},
+		)
+		workers.Go(func() {
+			nodemonitor.Run(workerCtx, remnawavePlatform, cfg.RemnawaveAPIKey, distSender,
+				cfg.TelegramAdminIDs, logger)
+		})
 		workers.Wait()
 	}()
 
