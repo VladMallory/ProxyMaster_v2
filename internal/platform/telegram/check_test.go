@@ -17,7 +17,7 @@ func (c *fakeCheckContext) Sender() *telebot.User {
 	return c.from
 }
 
-func (c *fakeCheckContext) Send(what interface{}, opts ...interface{}) error {
+func (c *fakeCheckContext) Send(what any, opts ...any) error {
 	text, ok := what.(string)
 	if !ok || len(opts) != 0 {
 		return fmt.Errorf("неожиданные аргументы Send: what=%T opts=%v", what, opts)

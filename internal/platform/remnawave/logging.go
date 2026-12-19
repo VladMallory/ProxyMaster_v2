@@ -46,7 +46,7 @@ func withLogging(logger *zap.Logger) Middleware {
 					"remnawave request slow",
 					fields...,
 				)
-			default:
+			case r.URL.Path != "/api/nodes":
 				logger.Info(
 					"remnawave request done",
 					fields...,
