@@ -28,6 +28,7 @@ import (
 	"github.com/VladMallory/ProxyMaster_v2/internal/payment/adapter/outbound/platega"
 	paymentdomain "github.com/VladMallory/ProxyMaster_v2/internal/payment/domain"
 	paymentsvc "github.com/VladMallory/ProxyMaster_v2/internal/payment/service"
+	"github.com/VladMallory/ProxyMaster_v2/internal/platform/httpserver"
 	platform "github.com/VladMallory/ProxyMaster_v2/internal/platform/postgres"
 	platformremnawave "github.com/VladMallory/ProxyMaster_v2/internal/platform/remnawave"
 	platformtg "github.com/VladMallory/ProxyMaster_v2/internal/platform/telegram"
@@ -272,14 +273,7 @@ func newWebServer(addr string, links *autoconnect.Service, providerName string) 
 	autoconnecthapp.NewHandler(links, happCrypto).Register(mux, "/happ")
 	autoconnectincy.NewHandler(links, providerName).Register(mux, "/incy")
 
-	return &http.Server{
-		Addr:              addr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		WriteTimeout:      10 * time.Second,
-		IdleTimeout:       30 * time.Second,
-	}
+	return httpserver.New(addr, mux)
 }
 
 func newBot(cfg config.Config) (*telebot.Bot, error) {
