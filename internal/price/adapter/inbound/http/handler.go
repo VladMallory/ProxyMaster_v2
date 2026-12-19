@@ -43,6 +43,8 @@ func Register(mux *http.ServeMux, tariffs []price.Tariff) {
 
 	mux.HandleFunc("GET /api/tariffs", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json;charset-utf-8")
-		_ = json.NewEncoder(w).Encode(response)
+		if err := json.NewEncoder(w).Encode(response); err != nil {
+			http.Error(w, "не удалось отправить тарифы", http.StatusInternalServerError)
+		}
 	})
 }

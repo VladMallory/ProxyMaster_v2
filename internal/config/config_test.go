@@ -179,6 +179,7 @@ func Test_parseAdminIDs(t *testing.T) {
 				if !tt.wantErr {
 					t.Errorf("parseAdminIDs() failed: %v", gotErr)
 				}
+
 				return
 			}
 			if tt.wantErr {

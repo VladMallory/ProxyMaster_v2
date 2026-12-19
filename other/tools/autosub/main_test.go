@@ -61,6 +61,8 @@ func testConfig(panelURL string) config {
 // TestExecutePrintsBothImportLinks проверяет, что для найденного пользователя
 // печатаются ровно две ссылки, а токен каждой расшифровывается в его подписку.
 func TestExecutePrintsBothImportLinks(t *testing.T) {
+	t.Parallel()
+
 	srv := newPanel(
 		t,
 		http.StatusOK,
@@ -119,6 +121,8 @@ func TestExecutePrintsBothImportLinks(t *testing.T) {
 // TestExecuteUserNotFound проверяет, что 404 панели превращается в понятную
 // ошибку и ничего не печатается.
 func TestExecuteUserNotFound(t *testing.T) {
+	t.Parallel()
+
 	srv := newPanel(t, http.StatusNotFound, `{"message":"not found"}`, nil)
 	defer srv.Close()
 
@@ -137,6 +141,8 @@ func TestExecuteUserNotFound(t *testing.T) {
 // TestExecuteAutoconnectDisabled проверяет, что без настроенного
 // автоподключения программа не ходит в панель и не печатает ссылок.
 func TestExecuteAutoconnectDisabled(t *testing.T) {
+	t.Parallel()
+
 	calls := 0
 	srv := newPanel(t, http.StatusOK, "", &calls)
 	defer srv.Close()
@@ -163,6 +169,8 @@ func TestExecuteAutoconnectDisabled(t *testing.T) {
 // TestExecuteEmptySubscription проверяет, что пользователь без ссылки
 // подписки не даёт молча пустых ссылок автоподключения.
 func TestExecuteEmptySubscription(t *testing.T) {
+	t.Parallel()
+
 	srv := newPanel(t, http.StatusOK, `{"response":{"subscriptionUrl":"  "}}`, nil)
 	defer srv.Close()
 
@@ -181,6 +189,8 @@ func TestExecuteEmptySubscription(t *testing.T) {
 // TestReadUsername проверяет, что ввод обрезается и пустой username
 // не уходит в панель.
 func TestReadUsername(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name  string
 		input string
@@ -194,6 +204,8 @@ func TestReadUsername(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			var out strings.Builder
 
 			got, err := readUsername(strings.NewReader(tt.input), &out)
@@ -223,6 +235,8 @@ func TestReadUsername(t *testing.T) {
 // TestParsePanel проверяет разбор ссылки панели: базовый адрес без query
 // и ключ API из query.
 func TestParsePanel(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		name    string
 		raw     string
@@ -242,6 +256,8 @@ func TestParsePanel(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
 			baseURL, apiKey, err := parsePanel(tt.raw)
 			if tt.fail {
 				if err == nil {

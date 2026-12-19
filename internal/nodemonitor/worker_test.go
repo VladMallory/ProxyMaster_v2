@@ -15,6 +15,20 @@ import (
 	"go.uber.org/zap"
 )
 
+const (
+	down = `{"response":[{"uuid":"node-a","name":"Frankfurt",` +
+		`"isConnected":false,"isDisabled":false,"isConnecting":false}]}`
+	up = `{"response":[{"uuid":"node-a","name":"Frankfurt",` +
+		`"isConnected":true,"isDisabled":false,"isConnecting":false}]}`
+	disabled = `{"response":[{"uuid":"node-a","name":"Frankfurt",` +
+		`"isConnected":false,"isDisabled":true,"isConnecting":false}]}`
+	connecting = `{"response":[{"uuid":"node-a","name":"Frankfurt",` +
+		`"isConnected":false,"isDisabled":false,"isConnecting":true}]}`
+	sameName = `{"response":[` +
+		`{"uuid":"node-a","name":"Frankfurt","isConnected":false,"isDisabled":false,"isConnecting":false},` +
+		`{"uuid":"node-b","name":"Frankfurt","isConnected":false,"isDisabled":false,"isConnecting":false}]}`
+)
+
 type delivery struct {
 	adminID int64
 	text    string
@@ -27,49 +41,47 @@ type fakeSender struct {
 
 func (s *fakeSender) Send(_ context.Context, adminID int64, text string) error {
 	s.calls = append(s.calls, delivery{adminID, text})
+
 	return s.err
 }
 
-func TestCheck(t *testing.T) {
-	const (
-		down       = `{"response":[{"uuid":"node-a","name":"Frankfurt","isConnected":false,"isDisabled":false,"isConnecting":false}]}`
-		up         = `{"response":[{"uuid":"node-a","name":"Frankfurt","isConnected":true,"isDisabled":false,"isConnecting":false}]}`
-		disabled   = `{"response":[{"uuid":"node-a","name":"Frankfurt","isConnected":false,"isDisabled":true,"isConnecting":false}]}`
-		connecting = `{"response":[{"uuid":"node-a","name":"Frankfurt","isConnected":false,"isDisabled":false,"isConnecting":true}]}`
-		sameName   = `{"response":[{"uuid":"node-a","name":"Frankfurt","isConnected":false,"isDisabled":false,"isConnecting":false},{"uuid":"node-b","name":"Frankfurt","isConnected":false,"isDisabled":false,"isConnecting":false}]}`
-	)
+type monitorStep struct {
+	body       string
+	panelFails bool
+	sendFails  bool
+	want       []delivery
+}
+
+type monitorCase struct {
+	name  string
+	steps []monitorStep
+}
+
+func monitorCases() []monitorCase {
 	red := delivery{42, "🔴 Нода Frankfurt недоступна"}
 	green := delivery{42, "🟢 Нода Frankfurt снова доступна"}
-	type step struct {
-		body       string
-		panelFails bool
-		sendFails  bool
-		want       []delivery
-	}
-	cases := []struct {
-		name  string
-		steps []step
-	}{
-		{"уведомляет один раз за падение и восстановление", []step{
+
+	return []monitorCase{
+		{"уведомляет один раз за падение и восстановление", []monitorStep{
 			{body: down, want: []delivery{red}},
 			{body: down},
 			{body: up, want: []delivery{green}},
 			{body: up},
 			{body: down, want: []delivery{red}},
 		}},
-		{"пропускает пустой список, подключённые, отключённые и подключающиеся ноды", []step{
+		{"пропускает пустой список, подключённые, отключённые и подключающиеся ноды", []monitorStep{
 			{body: `{"response":[]}`}, {body: up}, {body: disabled}, {body: connecting},
 		}},
-		{"различает ноды с одинаковым именем по UUID", []step{
+		{"различает ноды с одинаковым именем по UUID", []monitorStep{
 			{body: down, want: []delivery{red}}, {body: sameName, want: []delivery{red}},
 		}},
-		{"ошибка панели сохраняет уведомление о падении", []step{
+		{"ошибка панели сохраняет уведомление о падении", []monitorStep{
 			{body: down, want: []delivery{red}},
 			{panelFails: true},
 			{body: down},
 			{body: up, want: []delivery{green}},
 		}},
-		{"повторяет отправку пока статус актуален", []step{
+		{"повторяет отправку пока статус актуален", []monitorStep{
 			{body: down, sendFails: true, want: []delivery{red}},
 			{body: down, want: []delivery{red}},
 			{body: down},
@@ -77,45 +89,62 @@ func TestCheck(t *testing.T) {
 			{body: up, want: []delivery{green}},
 			{body: up},
 		}},
-		{"пропускает восстановление после неотправленного падения", []step{
+		{"пропускает восстановление после неотправленного падения", []monitorStep{
 			{body: down, sendFails: true, want: []delivery{red}}, {body: up},
 		}},
 	}
-	for _, tc := range cases {
+}
+
+func TestCheck(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range monitorCases() {
 		t.Run(tc.name, func(t *testing.T) {
-			var current atomic.Pointer[step]
-			server := httptest.NewServer(
-				http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					s := current.Load()
-					if s.panelFails {
-						http.Error(w, "panel unavailable", http.StatusServiceUnavailable)
-						return
-					}
-					fmt.Fprint(w, s.body)
-				}),
-			)
-			defer server.Close()
-			logger := zap.NewNop()
-			client := panel.New(server.URL, "token", logger)
-			sender := &fakeSender{}
-			alerted := make(map[string]bool)
-			for i, s := range tc.steps {
-				current.Store(&s)
-				sender.calls = nil
-				sender.err = nil
-				if s.sendFails {
-					sender.err = errors.New("telegram unavailable")
-				}
-				check(t.Context(), client, "/api/nodes", sender, []int64{42}, logger, alerted)
-				if !reflect.DeepEqual(sender.calls, s.want) {
-					t.Fatalf("шаг %d: получили %v, ожидали %v", i+1, sender.calls, s.want)
-				}
-			}
+			t.Parallel()
+
+			runMonitorCase(t, tc)
 		})
 	}
 }
 
+func runMonitorCase(t *testing.T, tc monitorCase) {
+	t.Helper()
+
+	var current atomic.Pointer[monitorStep]
+	server := httptest.NewServer(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			s := current.Load()
+			if s.panelFails {
+				http.Error(w, "panel unavailable", http.StatusServiceUnavailable)
+
+				return
+			}
+			_, _ = fmt.Fprint(w, s.body)
+		}),
+	)
+	defer server.Close()
+	logger := zap.NewNop()
+	client := panel.New(server.URL, "token", logger)
+	sender := &fakeSender{}
+	alerted := make(map[string]bool)
+	for i, s := range tc.steps {
+		step := s
+		current.Store(&step)
+		sender.calls = nil
+		sender.err = nil
+		if step.sendFails {
+			sender.err = errors.New("telegram unavailable")
+		}
+		check(t.Context(), client, "/api/nodes", sender, []int64{42}, logger, alerted)
+		if !reflect.DeepEqual(sender.calls, step.want) {
+			t.Fatalf("шаг %d: получили %v, ожидали %v", i+1, sender.calls, step.want)
+		}
+	}
+}
+
 func TestRunStartup(t *testing.T) {
+	t.Parallel()
+
 	for _, tc := range []struct {
 		name   string
 		admins []int64
@@ -125,6 +154,8 @@ func TestRunStartup(t *testing.T) {
 		{"без чата админа запросы не нужны", nil, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			var calls atomic.Int32
@@ -136,7 +167,7 @@ func TestRunStartup(t *testing.T) {
 						t.Errorf("неверный запрос: %s %s", r.Method, r.URL.RequestURI())
 					}
 					cancel()
-					fmt.Fprint(w, `{"response":[]}`)
+					_, _ = fmt.Fprint(w, `{"response":[]}`)
 				}),
 			)
 			defer server.Close()

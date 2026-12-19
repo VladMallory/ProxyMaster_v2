@@ -12,18 +12,20 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 )
 
+type loggingCase struct {
+	name      string
+	path      string
+	status    int
+	rtErr     error
+	delay     time.Duration
+	wantLevel zapcore.Level
+	wantMsg   string
+}
+
 func TestWithLogging(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name      string
-		path      string
-		status    int
-		rtErr     error
-		delay     time.Duration
-		wantLevel zapcore.Level
-		wantMsg   string
-	}{
+	tests := []loggingCase{
 		{
 			name:      "успешный запрос другого пути логируется",
 			path:      "/api/users",
@@ -64,52 +66,68 @@ func TestWithLogging(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			core, logs := observer.New(zapcore.DebugLevel)
-			logger := zap.New(core)
-			rt := withLogging(logger)(RoundTripperFunc(func(*http.Request) (*http.Response, error) {
-				if tc.delay > 0 {
-					time.Sleep(tc.delay)
-				}
-				if tc.rtErr != nil {
-					return nil, tc.rtErr
-				}
-
-				return &http.Response{
-					StatusCode: tc.status,
-					Body:       http.NoBody,
-					Header:     make(http.Header),
-				}, nil
-			}))
-			req := httptest.NewRequest(http.MethodGet, "https://panel.example"+tc.path, nil)
-
-			_, err := rt.RoundTrip(req)
-			if tc.rtErr != nil {
-				if !errors.Is(err, tc.rtErr) {
-					t.Fatalf("ошибка %v, ожидали %v", err, tc.rtErr)
-				}
-			} else if err != nil {
-				t.Fatalf("неожиданная ошибка: %v", err)
-			}
-
-			entries := logs.All()
-			if tc.wantMsg == "" {
-				if len(entries) != 0 {
-					t.Fatalf("получили %d записей лога, ожидали 0: %v", len(entries), entries)
-				}
-
-				return
-			}
-			if len(entries) != 1 {
-				t.Fatalf("получили %d записей лога, ожидали 1: %v", len(entries), entries)
-			}
-			entry := entries[0]
-			if entry.Level != tc.wantLevel || entry.Message != tc.wantMsg {
-				t.Fatalf("получили %s %q, ожидали %s %q",
-					entry.Level, entry.Message, tc.wantLevel, tc.wantMsg)
-			}
-			if got := entry.ContextMap()["path"]; got != tc.path {
-				t.Fatalf("путь в логе %v, ожидали %s", got, tc.path)
-			}
+			runLoggingCase(t, tc)
 		})
+	}
+}
+
+func runLoggingCase(t *testing.T, tc loggingCase) {
+	t.Helper()
+
+	core, logs := observer.New(zapcore.DebugLevel)
+	logger := zap.New(core)
+	rt := withLogging(logger)(RoundTripperFunc(func(*http.Request) (*http.Response, error) {
+		if tc.delay > 0 {
+			time.Sleep(tc.delay)
+		}
+		if tc.rtErr != nil {
+			return nil, tc.rtErr
+		}
+
+		return &http.Response{
+			StatusCode: tc.status,
+			Body:       http.NoBody,
+			Header:     make(http.Header),
+		}, nil
+	}))
+	req := httptest.NewRequest(http.MethodGet, "https://panel.example"+tc.path, nil)
+
+	resp, err := rt.RoundTrip(req)
+	if resp != nil {
+		if err := resp.Body.Close(); err != nil {
+			t.Fatalf("закрыть тело ответа: %v", err)
+		}
+	}
+	if tc.rtErr != nil && !errors.Is(err, tc.rtErr) {
+		t.Fatalf("ошибка %v, ожидали %v", err, tc.rtErr)
+	}
+	if tc.rtErr == nil && err != nil {
+		t.Fatalf("неожиданная ошибка: %v", err)
+	}
+
+	assertLoggingResult(t, logs, tc)
+}
+
+func assertLoggingResult(t *testing.T, logs *observer.ObservedLogs, tc loggingCase) {
+	t.Helper()
+
+	entries := logs.All()
+	if tc.wantMsg == "" {
+		if len(entries) != 0 {
+			t.Fatalf("получили %d записей лога, ожидали 0: %v", len(entries), entries)
+		}
+
+		return
+	}
+	if len(entries) != 1 {
+		t.Fatalf("получили %d записей лога, ожидали 1: %v", len(entries), entries)
+	}
+	entry := entries[0]
+	if entry.Level != tc.wantLevel || entry.Message != tc.wantMsg {
+		t.Fatalf("получили %s %q, ожидали %s %q",
+			entry.Level, entry.Message, tc.wantLevel, tc.wantMsg)
+	}
+	if got := entry.ContextMap()["path"]; got != tc.path {
+		t.Fatalf("путь в логе %v, ожидали %s", got, tc.path)
 	}
 }

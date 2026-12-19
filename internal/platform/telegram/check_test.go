@@ -27,15 +27,15 @@ func (c *fakeCheckContext) Send(what any, opts ...any) error {
 	return nil
 }
 
-func TestCheckHandler(t *testing.T) {
-	t.Parallel()
+type checkCase struct {
+	name     string
+	adminIDs []int64
+	from     *telebot.User
+	want     string
+}
 
-	tests := []struct {
-		name     string
-		adminIDs []int64
-		from     *telebot.User
-		want     string
-	}{
+func checkTestCases() []checkCase {
+	cases := []checkCase{
 		{
 			name:     "админ из списка",
 			adminIDs: []int64{10, 20, 30},
@@ -74,7 +74,13 @@ func TestCheckHandler(t *testing.T) {
 		},
 	}
 
-	for _, tc := range tests {
+	return cases
+}
+
+func TestCheckHandler(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range checkTestCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 

@@ -34,13 +34,21 @@ func fallbackFunc(svc *stubPaymentService) func() paymentsvc.PaymentService {
 }
 
 func TestWithAutopay_DisabledReturnsFallback(t *testing.T) {
+	t.Parallel()
+
 	appCfg := config.Config{YookassaAutopay: "false"}
 	fallback := &stubPaymentService{id: "fallback"}
 
-	require.Same(t, fallback, withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)))
+	require.Same(
+		t,
+		fallback,
+		withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)),
+	)
 }
 
 func TestWithAutopay_BrokenConfigReturnsFallback(t *testing.T) {
+	t.Parallel()
+
 	appCfg := config.Config{
 		YookassaAutopay:   "true",
 		DatabaseURL:       "",
@@ -53,5 +61,9 @@ func TestWithAutopay_BrokenConfigReturnsFallback(t *testing.T) {
 	}
 	fallback := &stubPaymentService{id: "fallback"}
 
-	require.Same(t, fallback, withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)))
+	require.Same(
+		t,
+		fallback,
+		withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)),
+	)
 }

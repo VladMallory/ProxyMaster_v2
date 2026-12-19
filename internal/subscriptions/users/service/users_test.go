@@ -13,8 +13,13 @@ import (
 type fakeUserRepository struct {
 	getByUsernameFunc func(ctx context.Context, username string) (subdomain.UserResponse, error)
 	getByIDFunc       func(ctx context.Context, userID int) (subdomain.UserResponse, error)
-	createUserFunc    func(ctx context.Context, username, telegramUsername string, days int, trafficLimit int64) (subdomain.User, error)
-	extendExpire      func(ctx context.Context, userID int, expireAt time.Time) error
+	createUserFunc    func(
+		ctx context.Context,
+		username, telegramUsername string,
+		days int,
+		trafficLimit int64,
+	) (subdomain.User, error)
+	extendExpire func(ctx context.Context, userID int, expireAt time.Time) error
 }
 
 func (f *fakeUserRepository) GetByUsername(
@@ -69,7 +74,12 @@ func TestUserUseCase_GetOrCreateSub(t *testing.T) {
 				getByUsernameFunc: func(_ context.Context, _ string) (subdomain.UserResponse, error) {
 					return subdomain.UserResponse{}, subdomain.ErrNoFindUser
 				},
-				createUserFunc: func(_ context.Context, username, telegramUsername string, days int, _ int64) (subdomain.User, error) {
+				createUserFunc: func(
+					_ context.Context,
+					username, telegramUsername string,
+					days int,
+					_ int64,
+				) (subdomain.User, error) {
 					require.Equal(t, "vlad", username)
 					require.Equal(t, "vlad_tg", telegramUsername)
 					require.Equal(t, 30, days)

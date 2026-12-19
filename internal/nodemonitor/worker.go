@@ -2,7 +2,6 @@ package nodemonitor
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -12,7 +11,7 @@ import (
 
 // Sender delivers a message to the admin chat.
 type Sender interface {
-	Send(context.Context, int64, string) error
+	Send(ctx context.Context, chatID int64, text string) error
 }
 
 type node struct {
@@ -75,53 +74,92 @@ func check(
 		if ctx.Err() == nil {
 			logger.Warn("node monitor: panel request failed", zap.Error(err))
 		}
+
 		return
 	}
 	if result.Response == nil {
 		logger.Warn("node monitor: missing nodes in panel response")
+
 		return
 	}
 
 	for _, n := range result.Response {
-		if n.UUID == "" || n.IsDisabled || n.IsConnecting {
+		if skipNode(n) {
 			continue
 		}
 
-		down := !n.IsConnected
-		if alerted[n.UUID] == down {
-			continue
-		}
-
-		message := fmt.Sprintf("🔴 Нода %s недоступна", n.Name)
-		if !down {
-			message = fmt.Sprintf("🟢 Нода %s снова доступна", n.Name)
-		}
-
-		delivered := false
-		for _, adminID := range adminIDs {
-			if err := sender.Send(ctx, adminID, message); err != nil {
-				if ctx.Err() != nil {
-					return
-				}
-				logger.Warn(
-					"node monitor: notification failed",
-					zap.String("node_uuid", n.UUID),
-					zap.Int64("admin_id", adminID),
-					zap.Error(err),
-				)
-				continue
-			}
-			delivered = true
-		}
-
-		if !delivered {
-			continue
-		}
-
-		if down {
-			alerted[n.UUID] = true
-		} else {
-			delete(alerted, n.UUID)
+		if processNode(ctx, sender, adminIDs, logger, n, alerted) {
+			return
 		}
 	}
+}
+
+func skipNode(n node) bool {
+	return n.UUID == "" || n.IsDisabled || n.IsConnecting
+}
+
+// processNode обновляет состояние ноды и сообщает о смене статуса.
+// Возвращает true, если контекст отменён во время отправки.
+func processNode(
+	ctx context.Context,
+	sender Sender,
+	adminIDs []int64,
+	logger *zap.Logger,
+	n node,
+	alerted map[string]bool,
+) bool {
+	down := !n.IsConnected
+	if alerted[n.UUID] == down {
+		return false
+	}
+
+	message := "🔴 Нода " + n.Name + " недоступна"
+	if !down {
+		message = "🟢 Нода " + n.Name + " снова доступна"
+	}
+
+	delivered, canceled := notifyAdmins(ctx, sender, adminIDs, logger, n.UUID, message)
+	if canceled {
+		return true
+	}
+	if !delivered {
+		return false
+	}
+
+	if down {
+		alerted[n.UUID] = true
+	} else {
+		delete(alerted, n.UUID)
+	}
+
+	return false
+}
+
+func notifyAdmins(
+	ctx context.Context,
+	sender Sender,
+	adminIDs []int64,
+	logger *zap.Logger,
+	nodeUUID string,
+	message string,
+) (delivered, canceled bool) {
+	for _, adminID := range adminIDs {
+		if err := sender.Send(ctx, adminID, message); err != nil {
+			if ctx.Err() != nil {
+				return false, true
+			}
+
+			logger.Warn(
+				"node monitor: notification failed",
+				zap.String("node_uuid", nodeUUID),
+				zap.Int64("admin_id", adminID),
+				zap.Error(err),
+			)
+
+			continue
+		}
+		delivered = true
+	}
+
+	return delivered, false
 }

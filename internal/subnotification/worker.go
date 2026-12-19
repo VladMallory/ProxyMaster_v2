@@ -13,7 +13,7 @@ import (
 )
 
 type Sender interface {
-	Send(context.Context, int64, string) error
+	Send(ctx context.Context, chatID int64, text string) error
 }
 
 type subscription struct {
@@ -61,7 +61,7 @@ func prepare(ctx context.Context, db *sql.DB, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	for _, statement := range []string{
 		`SELECT pg_advisory_xact_lock(hashtext('subscription_reminders.schema')::bigint)`,
 		`CREATE TABLE IF NOT EXISTS subscription_reminders (
@@ -79,10 +79,18 @@ func prepare(ctx context.Context, db *sql.DB, now time.Time) error {
 	if err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }
 
-func scan(ctx context.Context, db *sql.DB, client *panel.Client, key string, sender Sender, now func() time.Time) error {
+func scan(
+	ctx context.Context,
+	db *sql.DB,
+	client *panel.Client,
+	key string,
+	sender Sender,
+	now func() time.Time,
+) error {
 	const size = 100
 	for start := 0; ; {
 		path := fmt.Sprintf("/api/users?start=%d&size=%d&%s", start, size, key)
@@ -128,16 +136,29 @@ func (s subscription) recipient(now time.Time) (int64, int) {
 	}
 }
 
-func deliver(ctx context.Context, db *sql.DB, sender Sender, id int64, expiry time.Time, window int) error {
+func deliver(
+	ctx context.Context,
+	db *sql.DB,
+	sender Sender,
+	id int64,
+	expiry time.Time,
+	window int,
+) error {
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	// The unique key serializes workers for the same subscription period.
-	result, err := tx.ExecContext(ctx, `INSERT INTO subscription_reminders(chat_id, expires_at,last_window)
+	result, err := tx.ExecContext(
+		ctx,
+		`INSERT INTO subscription_reminders(chat_id, expires_at,last_window)
  VALUES($1,$2,$3) ON CONFLICT (chat_id,expires_at) DO UPDATE SET last_window=EXCLUDED.last_window
- WHERE subscription_reminders.last_window > EXCLUDED.last_window`, id, expiry, window)
+ WHERE subscription_reminders.last_window > EXCLUDED.last_window`,
+		id,
+		expiry,
+		window,
+	)
 	if err != nil {
 		return err
 	}
@@ -149,5 +170,6 @@ func deliver(ctx context.Context, db *sql.DB, sender Sender, id int64, expiry ti
 	if err := sender.Send(ctx, id, msg); err != nil {
 		return err
 	}
+
 	return tx.Commit()
 }

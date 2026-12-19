@@ -53,7 +53,13 @@ func (u UserUseCase) GetOrCreateSub(
 ) (subdomain.User, error) {
 	resp, err := u.repo.GetByUsername(ctx, username)
 	if errors.Is(err, subdomain.ErrNoFindUser) {
-		createtUser, cerr := u.repo.CreateUser(ctx, username, telegramUsername, trialDays, trafficLimit)
+		createtUser, cerr := u.repo.CreateUser(
+			ctx,
+			username,
+			telegramUsername,
+			trialDays,
+			trafficLimit,
+		)
 		if cerr != nil {
 			return subdomain.User{}, cerr
 		}

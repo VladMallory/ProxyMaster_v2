@@ -135,7 +135,9 @@ func execute(ctx context.Context, cfg config, username string, out io.Writer) er
 		return errors.New("не удалось построить ссылки автоподключения")
 	}
 
-	fmt.Fprintf(out, "Happ: %s\nIncy: %s\n", happ, incy)
+	if _, err := fmt.Fprintf(out, "Happ: %s\nIncy: %s\n", happ, incy); err != nil {
+		return err
+	}
 
 	return nil
 }
@@ -176,7 +178,9 @@ func findSubscription(
 // readUsername запрашивает username в терминале. Пустой ввод не отправляем
 // в панель: иначе получим непонятную ошибку вместо подсказки.
 func readUsername(in io.Reader, out io.Writer) (string, error) {
-	fmt.Fprint(out, "Username: ")
+	if _, err := fmt.Fprint(out, "Username: "); err != nil {
+		return "", err
+	}
 
 	scanner := bufio.NewScanner(in)
 	if !scanner.Scan() {

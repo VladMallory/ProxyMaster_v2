@@ -6,6 +6,8 @@ import (
 )
 
 func TestReminderRecipient(t *testing.T) {
+	t.Parallel()
+
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		name, status, username string
@@ -27,6 +29,8 @@ func TestReminderRecipient(t *testing.T) {
 		{"invalid chat", "ACTIVE", "0", time.Hour, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
 			s := subscription{Username: tc.username, Status: tc.status, ExpireAt: now.Add(tc.left)}
 			id, ok := s.recipient(now)
 			if id != tc.id || ok != tc.want {
