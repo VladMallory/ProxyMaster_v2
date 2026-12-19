@@ -187,6 +187,7 @@ func newApp() (app, error) {
 	)
 	platformtg.Setup(bot, registry, startHandler)
 	bot.Handle(disttg.Command, distHandler.Handle)
+	bot.Handle(platformtg.CheckCommand, platformtg.NewCheckCommand(cfg.TelegramAdminIDs).Handle)
 	platformtg.SetupCommands(bot)
 
 	workerCtx, stopWorker := context.WithCancel(context.Background())
