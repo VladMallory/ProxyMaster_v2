@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -22,29 +23,29 @@ type sender interface {
 }
 
 type Handler struct {
-	svc     broadcaster
-	sender  sender
-	adminID int64
-	log     *zap.Logger
+	svc      broadcaster
+	sender   sender
+	adminIDs []int64
+	log      *zap.Logger
 }
 
 func NewHandler(
 	svc broadcaster,
 	sender sender,
-	adminID int64,
+	adminIDs []int64,
 	log *zap.Logger,
 ) *Handler {
 	return &Handler{
-		svc:     svc,
-		sender:  sender,
-		adminID: adminID,
-		log:     log,
+		svc:      svc,
+		sender:   sender,
+		adminIDs: adminIDs,
+		log:      log,
 	}
 }
 
 func (h *Handler) Handle(c telebot.Context) error {
 	from := c.Sender()
-	if from == nil || from.ID != h.adminID {
+	if from == nil || !h.isAdmin(from.ID) {
 		h.log.Warn("рассылка: попытка без прав")
 
 		return c.Send("У вас нет прав для этой команды.")
@@ -84,9 +85,21 @@ func (h *Handler) run(text string) {
 	))
 }
 
+// isAdmin сообщает является ли переданный id админом.
+func (h *Handler) isAdmin(id int64) bool {
+	return slices.Contains(h.adminIDs, id)
+}
+
+// notify отправляет сообщение админу.
 func (h *Handler) notify(text string) {
-	if err := h.sender.Send(context.Background(), h.adminID, text); err != nil {
-		h.log.Error("рассылка: не удалось отправить итог админу", zap.Error(err))
+	for _, adminID := range h.adminIDs {
+		if err := h.sender.Send(context.Background(), adminID, text); err != nil {
+			h.log.Error(
+				"рассылка: не удалось отправить итог админу",
+				zap.Int64("admin_id", adminID),
+				zap.Error(err),
+			)
+		}
 	}
 }
 

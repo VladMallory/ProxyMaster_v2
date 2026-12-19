@@ -111,11 +111,11 @@ func newApp() (app, error) {
 	distHandler := disttg.NewHandler(
 		distService,
 		distSender,
-		remnawave.ParseAdminID(cfg.TelegramAdminID),
+		cfg.TelegramAdminIDs,
 		logger,
 	)
 
-	adminNotifier := remnawave.NewAdminNotifier(bot, remnawave.ParseAdminID(cfg.TelegramAdminID))
+	adminNotifier := remnawave.NewAdminNotifier(bot, cfg.TelegramAdminIDs)
 
 	remnawaveAdapter := remnawave.NewRemnawaveClient(
 		remnawavePlatform,

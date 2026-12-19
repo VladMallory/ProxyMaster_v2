@@ -2,9 +2,12 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/url"
+	"strconv"
+	"strings"
 
 	"github.com/caarlos0/env"
 	"github.com/joho/godotenv"
@@ -21,9 +24,10 @@ type Config struct {
 	RemnawaveSquadUUID string `env:"REMNA_SQUAD_UUID,required"`
 
 	// === TELEGRAM ===
-	TelegramToken   string `env:"TELEGRAM_TOKEN,required"`
-	TelegramSupport string `env:"TELEGRAM_SUPPORT,required"`
-	TelegramAdminID string `env:"TELEGRAM_ADMIN_ID"`
+	TelegramToken    string `env:"TELEGRAM_TOKEN,required"`
+	TelegramSupport  string `env:"TELEGRAM_SUPPORT,required"`
+	TelegramAdminID  string `env:"TELEGRAM_ADMIN_ID"`
+	TelegramAdminIDs []int64
 
 	// === PAYMENT ===
 	PaymentProvider string `env:"PAYMENT_PROVIDER,required"`
@@ -75,10 +79,19 @@ func Load() Config {
 		log.Fatalln(err)
 	}
 
+	// remnawave
 	baseURL, apiKey := parseRemna(cfg.RemnaPanel)
 
 	cfg.RemnawaveBaseURL = baseURL
 	cfg.RemnawaveAPIKey = apiKey
+
+	// admin telegram
+	adminIDs, err := parseAdminIDs(cfg.TelegramAdminID)
+	if err != nil {
+		log.Fatalln(err)
+	}
+
+	cfg.TelegramAdminIDs = adminIDs
 
 	return cfg
 }
@@ -100,4 +113,32 @@ func parseRemna(raw string) (baseURL, secretToken string) {
 	base := url.URL{Scheme: u.Scheme, Host: u.Host}
 
 	return base.String(), u.RawQuery
+}
+
+func parseAdminIDs(raw string) ([]int64, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+
+	// разделяет строку по запятым
+	parts := strings.Split(raw, ",")
+	// каждая строка
+	result := make([]int64, 0, len(parts))
+
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+
+		if part == "" {
+			continue
+		}
+
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("TELEGRAM_ADMIN_ID: неверный ID %q", part)
+		}
+
+		result = append(result, id)
+	}
+
+	return result, nil
 }

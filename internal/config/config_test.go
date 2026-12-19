@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"slices"
 	"testing"
 )
 
@@ -131,5 +132,61 @@ func TestParseRemnaMissingQuery(t *testing.T) {
 
 	if exitErr.ExitCode() != 1 {
 		t.Fatalf("ожидался код выхода 1, получен %d", exitErr.ExitCode())
+	}
+}
+
+func Test_parseAdminIDs(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		raw     string
+		want    []int64
+		wantErr bool
+	}{
+		{
+			name: "ok",
+			raw:  "11, 1, 2, 3",
+			want: []int64{11, 1, 2, 3},
+		},
+		{
+			name: "space",
+			raw:  "11, 1, 2, 3,",
+			want: []int64{11, 1, 2, 3},
+		},
+		{
+			name: "without spaces",
+			raw:  "11,1,2,3",
+			want: []int64{11, 1, 2, 3},
+		},
+		{
+			name: "empty",
+			raw:  "",
+			want: nil,
+		},
+		{
+			name:    "invalid ID",
+			raw:     "11, abc, 3",
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, gotErr := parseAdminIDs(tt.raw)
+			if gotErr != nil {
+				if !tt.wantErr {
+					t.Errorf("parseAdminIDs() failed: %v", gotErr)
+				}
+				return
+			}
+			if tt.wantErr {
+				t.Fatal("parseAdminIDs() succeeded unexpectedly")
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("parseAdminIDs() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
