@@ -30,7 +30,7 @@ func (h *Handler) handleAndroid(c telebot.Context) error {
 	}
 
 	return c.Edit(
-		"Если у вас есть Google Play, то жмите на первую кнопку, если у вас не установлен Google Play, то на вторую:",
+		"Happ удалил в российском google play, но можно скачать официальный APK от разработчков",
 		h.keys.Android(),
 		telebot.ModeHTML,
 	)
