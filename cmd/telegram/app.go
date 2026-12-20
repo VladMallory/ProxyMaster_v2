@@ -7,17 +7,15 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"sync"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/VladMallory/ProxyMaster_v2/internal/autoconnect"
 	"github.com/VladMallory/ProxyMaster_v2/internal/config"
 	telegramhandler "github.com/VladMallory/ProxyMaster_v2/internal/payment/adapter/inbound/telegram"
-	platform "github.com/VladMallory/ProxyMaster_v2/internal/platform/postgres"
-	platformremnawave "github.com/VladMallory/ProxyMaster_v2/internal/platform/remnawave"
-	telegramdevice "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/device/adapter/inbound/telegram"
 	supportbtn "github.com/VladMallory/ProxyMaster_v2/internal/support/adapter/inbound/telegram"
-	zaplogger "github.com/VladMallory/ProxyMaster_v2/pkg/zap"
 	"gopkg.in/telebot.v4"
 )
 
@@ -28,19 +26,35 @@ type app struct {
 	workers []func(context.Context)
 }
 
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	application, err := newApp(config.Load())
+	if err != nil {
+		log.Println("Запуск приложения: ", err)
+
+		return err
+	}
+
+	defer func() {
+		if err := application.db.Close(); err != nil {
+			log.Println("закрытие базы: ", err)
+		}
+	}()
+
+	application.run(ctx)
+
+	return nil
+}
+
 func newApp(cfg config.Config) (app, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	db, err := platform.Open(ctx, cfg.DatabaseURL)
+	db, err := openDB(ctx, cfg)
 	if err != nil {
-		return app{}, fmt.Errorf("открыть базу: %w", err)
-	}
-
-	if err = platform.Migrate(ctx, db); err != nil {
-		_ = db.Close()
-
-		return app{}, fmt.Errorf("миграции: %w", err)
+		return app{}, err
 	}
 
 	bot, err := newBot(cfg)
@@ -50,8 +64,8 @@ func newApp(cfg config.Config) (app, error) {
 		return app{}, fmt.Errorf("создать бота: %w", err)
 	}
 
-	logger := zaplogger.New(zaplogger.Config{LogLevel: cfg.LoggerLevel, Encoding: cfg.Encoding})
-	panel := platformremnawave.New(cfg.RemnawaveBaseURL, cfg.RemnawaveToken, logger)
+	logger := newLogger(cfg)
+	panel := newRemnawavePanel(cfg, logger)
 
 	distHandler, sender := newDistribution(cfg, bot, panel, logger)
 	notifier := telegramhandler.NewNotifier(bot)
@@ -64,12 +78,7 @@ func newApp(cfg config.Config) (app, error) {
 
 	paySvc, payContributor := setupPayment(ctx, cfg, db, usersUseCase, notifier, autopayButton)
 	subContributor, userProvider := setupSubscriptions(cfg, usersUseCase)
-	deviceHandler := telegramdevice.NewHandlerTelegram(
-		devices,
-		paySvc,
-		notifier,
-		cfg.ExtraDevicePriceRub,
-	)
+	deviceHandler := newDeviceHandler(cfg, devices, paySvc, notifier)
 	autoConnect := autoconnect.New(cfg.AutoConnectSub, cfg.LinkSecret)
 	registry := newRegistry(
 		subContributor,
@@ -116,26 +125,4 @@ func (a app) run(ctx context.Context) {
 	}
 
 	a.bot.Stop()
-}
-
-// runWorkers запускает воркеры и возвращает функцию остановки:
-// она отменяет их контекст и ждёт завершения всех.
-func runWorkers(ctx context.Context, workers []func(context.Context)) func() {
-	workerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	done := make(chan struct{})
-
-	go func() {
-		defer close(done)
-
-		var wg sync.WaitGroup
-		for _, worker := range workers {
-			wg.Go(func() { worker(workerCtx) })
-		}
-		wg.Wait()
-	}()
-
-	return func() {
-		cancel()
-		<-done
-	}
 }
