@@ -64,18 +64,14 @@ func (k *Keyboard) IOS() *telebot.ReplyMarkup {
 func (k *Keyboard) Android() *telebot.ReplyMarkup {
 	menu := &telebot.ReplyMarkup{}
 
-	btnGooglePlay := menu.URL(
-		"▶️ Google Play",
-		"https://play.google.com/store/apps/details?id=com.happproxy",
-	)
 	btnDirectDownload := menu.URL(
 		"📦 Скачать напрямую",
-		"https://play.google.com/store/apps/details?id=com.happproxy",
+		"https://github.com/Happ-proxy/happ-android/releases/latest/download/Happ.apk",
 	)
 	btnBack := menu.Data("← Назад", "users_back_platforms")
 
 	menu.Inline(
-		menu.Row(btnGooglePlay, btnDirectDownload),
+		menu.Row(btnDirectDownload),
 		menu.Row(btnBack),
 	)
 
