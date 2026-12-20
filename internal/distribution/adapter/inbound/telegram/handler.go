@@ -46,7 +46,7 @@ func NewHandler(
 func (h *Handler) Handle(c telebot.Context) error {
 	from := c.Sender()
 	if from == nil || !h.isAdmin(from.ID) {
-		h.log.Warn("рассылка: попытка без прав")
+		h.log.Warn("РАССЫЛКА: КТО-ТО ЗАПУСТИЛ БЕЗ ПРАВ")
 
 		return c.Send("У вас нет прав для этой команды.")
 	}
@@ -77,7 +77,8 @@ func (h *Handler) run(text string) {
 		zap.Int("failed", report.Failed))
 
 	h.notify(fmt.Sprintf(
-		"✅ Рассылка завершена.\nПолучателей: %d\nДоставлено: %d\nНе смогли написать: %d\nОшибок: %d",
+		"✅ Рассылка завершена.\nПолучателей: %d\n"+
+			"Доставлено: %d\nНе смогли написать: %d\nОшибок: %d",
 		report.Total,
 		report.Sent,
 		report.Blocked,
@@ -90,7 +91,7 @@ func (h *Handler) isAdmin(id int64) bool {
 	return slices.Contains(h.adminIDs, id)
 }
 
-// notify отправляет сообщение админу.
+// notify отправляет сообщение админам.
 func (h *Handler) notify(text string) {
 	for _, adminID := range h.adminIDs {
 		if err := h.sender.Send(context.Background(), adminID, text); err != nil {

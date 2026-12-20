@@ -42,6 +42,19 @@ services:
       postgres:
         condition: service_healthy
 
+  host_manager:
+    build: .
+    container_name: proxymaster_host_manager
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD:-change_me}@postgres:5432/app?sslmode=disable
+    entrypoint: ["/app/hostmanager"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   traefik:
     image: traefik:latest
     container_name: traefik

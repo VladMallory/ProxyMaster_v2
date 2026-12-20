@@ -12,7 +12,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   CGO_ENABLED=0 GOOS=linux go build \
   -trimpath \
   -ldflags='-s -w' \
-  -o /out/proxymaster ./cmd/telegram
+  -o /out/proxymaster ./cmd/telegram \
+  && CGO_ENABLED=0 GOOS=linux go build \
+  -trimpath \
+  -ldflags='-s -w' \
+  -o /out/hostmanager ./cmd/hostManager
 
 
 FROM alpine:latest
@@ -22,6 +26,7 @@ RUN apk add --no-cache ca-certificates tzdata \
 
 WORKDIR /app
 COPY --from=builder /out/proxymaster /app/proxymaster
+COPY --from=builder /out/hostmanager /app/hostmanager
 COPY --from=builder /src/assets /app/assets
 
 USER app

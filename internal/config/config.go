@@ -69,6 +69,38 @@ type Config struct {
 	Encoding    string `env:"ENCODING"     envDefault:"console"`
 }
 
+// HostManagerConfig env отдельного сервиса hostManager.
+type HostManagerConfig struct {
+	RemnaPanel       string `env:"REMNA_PANEL,required"`
+	RemnawaveBaseURL string
+	RemnawaveAPIKey  string
+	RemnawaveToken   string `env:"REMNA_TOKEN,required"`
+
+	DatabaseURL string `env:"DATABASE_URL" envDefault:"postgres://app:change_me@localhost:5432/app?sslmode=disable"`
+
+	LoggerLevel string `env:"LOGGER_LEVEL" envDefault:"info"`
+	Encoding    string `env:"ENCODING"     envDefault:"console"`
+}
+
+// LoadHostManager загружает только настройки, нужные сервису управления хостами.
+func LoadHostManager() HostManagerConfig {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatalln(err)
+	}
+
+	var cfg HostManagerConfig
+	if err := env.Parse(&cfg); err != nil {
+		log.Fatalln(err)
+	}
+
+	baseURL, apiKey := parseRemna(cfg.RemnaPanel)
+
+	cfg.RemnawaveBaseURL = baseURL
+	cfg.RemnawaveAPIKey = apiKey
+
+	return cfg
+}
+
 func Load() Config {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		log.Fatalln(err)

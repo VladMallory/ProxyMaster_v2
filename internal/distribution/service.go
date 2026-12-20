@@ -35,9 +35,8 @@ type Service struct {
 	recipients Recipients
 	sender     Sender
 	log        *zap.Logger
-
-	mu   sync.Mutex
-	busy bool
+	mu         sync.Mutex
+	busy       bool
 }
 
 func NewService(recipients Recipients, sender Sender, log *zap.Logger) *Service {
@@ -65,6 +64,10 @@ func (s *Service) Broadcast(ctx context.Context, text string) (Report, error) {
 	}
 
 	report := Report{Total: len(ids)}
+
+	// TODO: убрать попозже
+	s.log.Info("пользователей для рассылки", zap.Int("ids", len(ids)))
+
 	for _, id := range ids {
 		switch err := s.sender.Send(ctx, id, text); {
 		case err == nil:

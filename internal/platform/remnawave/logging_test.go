@@ -94,7 +94,7 @@ func runLoggingCase(t *testing.T, tc loggingCase) {
 
 	resp, err := rt.RoundTrip(req)
 	if resp != nil {
-		if err := resp.Body.Close(); err != nil {
+		if err = resp.Body.Close(); err != nil {
 			t.Fatalf("закрыть тело ответа: %v", err)
 		}
 	}

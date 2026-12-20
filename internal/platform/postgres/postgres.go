@@ -39,6 +39,19 @@ func Open(ctx context.Context, dsn string) (*sql.DB, error) {
 	return db, nil
 }
 
+// Хосты, которые выключил hostManager, и их профиль для обратного включения.
+const (
+	hostManagerDisabledHosts = `
+	CREATE TABLE IF NOT EXISTS host_manager_disabled_hosts (
+    host_uuid    TEXT PRIMARY KEY,
+    profile_uuid TEXT NOT NULL,
+    disabled_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+)`
+	hostManagerDisabledHostsProfile = `
+	CREATE INDEX IF NOT EXISTS host_manager_disabled_hosts_profile_idx
+    ON host_manager_disabled_hosts (profile_uuid)`
+)
+
 func Migrate(ctx context.Context, db *sql.DB) error {
 	// Модель «каждое устройство отдельно»: одна строка devices = одно
 	// оплаченное место со своим сроком. hwid пуст, пока устройство не подключилось.
@@ -77,7 +90,6 @@ func Migrate(ctx context.Context, db *sql.DB) error {
     payment_id TEXT PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`
-
 	// Выполняем в том же ctx из main отмена старта прервёт и миграцию.
 	statements := []struct {
 		name string
@@ -90,6 +102,8 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		{"devices_to_revoke_idx", devicesToRevoke},
 		{"devices_extra_to_revoke_idx", devicesExtraToRevoke},
 		{"processed_payments", processedPayments},
+		{"host_manager_disabled_hosts", hostManagerDisabledHosts},
+		{"host_manager_disabled_hosts_profile", hostManagerDisabledHostsProfile},
 	}
 
 	for _, s := range statements {
