@@ -61,6 +61,7 @@ type Service struct {
 	store      StateStore
 	logger     *zap.Logger
 	downChecks map[string]int
+	audited    bool
 }
 
 func NewService(panel Panel, store StateStore, logger *zap.Logger) *Service {
@@ -106,8 +107,54 @@ func (s *Service) check(ctx context.Context) {
 		return
 	}
 
+	s.auditUnmanagedHosts(ctx, nodes, records)
 	s.updateNodeStates(nodes)
 	s.reconcileProfiles(ctx, nodes, records)
+}
+
+// auditUnmanagedHosts один раз при старте предупреждает о выключенных хостах
+// на профилях с доступной нодой, которых нет среди записей менеджера.
+// Такие хосты он не включает: они могли быть выключены админом вручную.
+func (s *Service) auditUnmanagedHosts(ctx context.Context, nodes []Node, records []DisabledHost) {
+	if s.audited {
+		return
+	}
+
+	hosts, err := s.panel.Hosts(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.logger.Warn("host manager: panel hosts request failed", zap.Error(err))
+		}
+
+		return
+	}
+	s.audited = true
+
+	connectedProfiles := make(map[string]bool)
+	for _, n := range nodes {
+		if n.ProfileUUID != "" && n.IsConnected {
+			connectedProfiles[n.ProfileUUID] = true
+		}
+	}
+
+	savedHosts := make(map[string]bool, len(records))
+	for _, record := range records {
+		savedHosts[record.HostUUID] = true
+	}
+
+	for _, h := range hosts {
+		if !h.IsDisabled || savedHosts[h.UUID] || !connectedProfiles[h.ProfileUUID] {
+			continue
+		}
+
+		s.logger.Warn(
+			"host manager: disabled host is not managed",
+			zap.String("host_uuid", h.UUID),
+			zap.String("remark", h.Remark),
+			zap.String("address", h.Address),
+			zap.String("profile_uuid", h.ProfileUUID),
+		)
+	}
 }
 
 func (s *Service) updateNodeStates(nodes []Node) {
@@ -174,10 +221,10 @@ func (s *Service) disableProfileHosts(ctx context.Context, profileUUID string, g
 		return
 	}
 
-	if err := s.panel.DisableHosts(ctx, hostUUIDs); err != nil {
+	if err := s.store.Add(ctx, profileUUID, hostUUIDs); err != nil {
 		if ctx.Err() == nil {
-			s.logger.Warn(
-				"host manager: disable hosts failed",
+			s.logger.Error(
+				"host manager: save disabled hosts failed",
 				zap.String("profile_uuid", profileUUID),
 				zap.Strings("host_uuids", hostUUIDs),
 				zap.Error(err),
@@ -187,7 +234,17 @@ func (s *Service) disableProfileHosts(ctx context.Context, profileUUID string, g
 		return
 	}
 
-	if !s.saveDisabledHosts(ctx, profileUUID, hostUUIDs) {
+	if err := s.panel.DisableHosts(ctx, hostUUIDs); err != nil {
+		if ctx.Err() == nil {
+			s.logger.Warn(
+				"host manager: disable hosts failed",
+				zap.String("profile_uuid", profileUUID),
+				zap.Strings("host_uuids", hostUUIDs),
+				zap.Error(err),
+			)
+		}
+		s.resolveFailedDisable(ctx, profileUUID, hostUUIDs)
+
 		return
 	}
 
@@ -198,6 +255,57 @@ func (s *Service) disableProfileHosts(ctx context.Context, profileUUID string, g
 		zap.Strings("host_uuids", hostUUIDs),
 		zap.Strings("host_addresses", addresses),
 	)
+}
+
+// resolveFailedDisable сверяет с панелью хосты после ошибки выключения.
+// Запись остаётся для реально выключенных хостов: запрос мог примениться,
+// несмотря на ошибку, и без записи такой хост навсегда остался бы выключенным.
+// Для всё ещё включённых запись снимается, чтобы следующая проверка повторила попытку.
+func (s *Service) resolveFailedDisable(ctx context.Context, profileUUID string, hostUUIDs []string) {
+	if ctx.Err() != nil {
+		return
+	}
+
+	hosts, err := s.panel.Hosts(ctx)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.logger.Warn(
+				"host manager: panel hosts request failed",
+				zap.String("profile_uuid", profileUUID),
+				zap.Error(err),
+			)
+		}
+
+		return
+	}
+
+	disabled := make(map[string]bool, len(hosts))
+	for _, h := range hosts {
+		if h.IsDisabled {
+			disabled[h.UUID] = true
+		}
+	}
+
+	stillEnabled := make([]string, 0, len(hostUUIDs))
+	for _, hostUUID := range hostUUIDs {
+		if !disabled[hostUUID] {
+			stillEnabled = append(stillEnabled, hostUUID)
+		}
+	}
+	if len(stillEnabled) == 0 {
+		return
+	}
+
+	if err := s.store.Remove(ctx, stillEnabled); err != nil {
+		if ctx.Err() == nil {
+			s.logger.Error(
+				"host manager: forget disabled hosts failed",
+				zap.String("profile_uuid", profileUUID),
+				zap.Strings("host_uuids", stillEnabled),
+				zap.Error(err),
+			)
+		}
+	}
 }
 
 func (s *Service) selectProfileHosts(profileUUID string, hosts []Host) ([]string, []string, bool) {
@@ -228,34 +336,6 @@ func (s *Service) selectProfileHosts(profileUUID string, hosts []Host) ([]string
 	sort.Strings(hostUUIDs)
 
 	return hostUUIDs, addresses, true
-}
-
-func (s *Service) saveDisabledHosts(
-	ctx context.Context,
-	profileUUID string,
-	hostUUIDs []string,
-) bool {
-	if err := s.store.Add(ctx, profileUUID, hostUUIDs); err != nil {
-		s.logger.Error(
-			"host manager: save disabled hosts failed",
-			zap.String("profile_uuid", profileUUID),
-			zap.Strings("host_uuids", hostUUIDs),
-			zap.Error(err),
-		)
-
-		if rollbackErr := s.panel.EnableHosts(ctx, hostUUIDs); rollbackErr != nil {
-			s.logger.Error(
-				"host manager: rollback enable hosts failed",
-				zap.String("profile_uuid", profileUUID),
-				zap.Strings("host_uuids", hostUUIDs),
-				zap.Error(rollbackErr),
-			)
-		}
-
-		return false
-	}
-
-	return true
 }
 
 func (s *Service) enableProfileHosts(
