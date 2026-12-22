@@ -4,8 +4,19 @@ import (
 	"testing"
 
 	platformtg "github.com/VladMallory/ProxyMaster_v2/internal/platform/telegram"
+	userscase "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/users/service"
 	"gopkg.in/telebot.v4"
 )
+
+func TestHandlersIOSRuRegistered(t *testing.T) {
+	t.Parallel()
+
+	contributor := NewSubscriptionContributor(NewHandler(userscase.UserUseCase{}, 0))
+
+	if contributor.Handlers()["users_dl_ios_ru"] == nil {
+		t.Fatal("обработчик users_dl_ios_ru не зарегистрирован")
+	}
+}
 
 func TestRowsDownloadAndSupport(t *testing.T) {
 	t.Parallel()

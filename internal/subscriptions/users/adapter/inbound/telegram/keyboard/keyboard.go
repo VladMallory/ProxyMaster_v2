@@ -42,9 +42,9 @@ func (k *Keyboard) DownloadApps() *telebot.ReplyMarkup {
 func (k *Keyboard) IOS() *telebot.ReplyMarkup {
 	menu := &telebot.ReplyMarkup{}
 
-	btnRu := menu.URL(
+	btnRu := menu.Data(
 		"🇷🇺 App Store Россия",
-		"https://apps.apple.com/ru/app/happ-proxy-utility-plus/id6788279553",
+		"users_dl_ios_ru",
 	)
 	btnOther := menu.URL(
 		"🌍 App Store другие регионы",
@@ -55,6 +55,19 @@ func (k *Keyboard) IOS() *telebot.ReplyMarkup {
 	menu.Inline(
 		menu.Row(btnRu),
 		menu.Row(btnOther),
+		menu.Row(btnBack),
+	)
+
+	return menu
+}
+
+// IOSRuGuide клавиатура под гайдом смены страны для российского App Store.
+func (k *Keyboard) IOSRuGuide() *telebot.ReplyMarkup {
+	menu := &telebot.ReplyMarkup{}
+
+	btnBack := menu.Data("← Назад", "users_dl_ios")
+
+	menu.Inline(
 		menu.Row(btnBack),
 	)
 

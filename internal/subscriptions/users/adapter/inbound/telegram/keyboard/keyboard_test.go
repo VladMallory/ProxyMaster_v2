@@ -40,12 +40,22 @@ func TestKeyboard_IOS(t *testing.T) {
 
 	require.Len(t, menu.InlineKeyboard, 3)
 	require.Len(t, menu.InlineKeyboard[0], 1)
-	require.NotEmpty(t, menu.InlineKeyboard[0][0].URL)
+	require.Equal(t, "users_dl_ios_ru", menu.InlineKeyboard[0][0].Unique)
 	require.Len(t, menu.InlineKeyboard[1], 1)
 	require.NotEmpty(t, menu.InlineKeyboard[1][0].URL)
 
 	require.Len(t, menu.InlineKeyboard[2], 1)
 	require.Equal(t, "users_back_platforms", menu.InlineKeyboard[2][0].Unique)
+}
+
+func TestKeyboard_IOSRuGuide(t *testing.T) {
+	t.Parallel()
+
+	menu := newTestKeyboard().IOSRuGuide()
+
+	require.Len(t, menu.InlineKeyboard, 1)
+	require.Len(t, menu.InlineKeyboard[0], 1)
+	require.Equal(t, "users_dl_ios", menu.InlineKeyboard[0][0].Unique)
 }
 
 func TestKeyboard_Android(t *testing.T) {
@@ -54,9 +64,8 @@ func TestKeyboard_Android(t *testing.T) {
 	menu := newTestKeyboard().Android()
 
 	require.Len(t, menu.InlineKeyboard, 2)
-	require.Len(t, menu.InlineKeyboard[0], 2)
+	require.Len(t, menu.InlineKeyboard[0], 1)
 	require.NotEmpty(t, menu.InlineKeyboard[0][0].URL)
-	require.NotEmpty(t, menu.InlineKeyboard[0][1].URL)
 
 	require.Len(t, menu.InlineKeyboard[1], 1)
 	require.Equal(t, "users_back_platforms", menu.InlineKeyboard[1][0].Unique)

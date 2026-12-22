@@ -36,6 +36,7 @@ func (s *SubscriptionContributor) Handlers() map[string]telebot.HandlerFunc {
 	return map[string]telebot.HandlerFunc{
 		"users_download":       s.handler.handleDownload,
 		"users_dl_ios":         s.handler.handleIOS,
+		"users_dl_ios_ru":      s.handler.handleIOSRu,
 		"users_dl_android":     s.handler.handleAndroid,
 		"users_dl_linux":       s.handler.handleLinux,
 		"users_dl_macos":       s.handler.handleMacOS,
