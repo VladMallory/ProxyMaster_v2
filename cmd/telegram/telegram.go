@@ -31,6 +31,7 @@ func newDistribution(
 
 func newRegistry(
 	subContributor platformtg.MenuContributor,
+	referralContributor platformtg.MenuContributor,
 	autoConnect *autoconnect.Service,
 	deviceHandler *telegramdevice.HandlerTelegram,
 	payContributor platformtg.MenuContributor,
@@ -39,6 +40,7 @@ func newRegistry(
 ) *platformtg.Registry {
 	registry := &platformtg.Registry{}
 	registry.Register(subContributor)
+	registry.Register(referralContributor)
 	registry.Register(autoconnecttg.NewContributor(autoConnect))
 	registry.Register(telegramdevice.NewContributor(deviceHandler))
 	registry.Register(payContributor)
@@ -59,12 +61,14 @@ func setupTelegram(
 	cfg config.Config,
 	registry *platformtg.Registry,
 	userProvider platformtg.UserProvider,
+	referrals platformtg.ReferralRegistrar,
 	distHandler *disttg.Handler,
 ) {
 	startHandler := platformtg.NewStartHandler(
 		bot,
 		registry,
 		userProvider,
+		referrals,
 		cfg.TrialDays,
 		cfg.TrafficLimit,
 	)

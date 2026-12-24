@@ -9,6 +9,7 @@ import (
 	disttelegram "github.com/VladMallory/ProxyMaster_v2/internal/distribution/adapter/outbound/telegram"
 	"github.com/VladMallory/ProxyMaster_v2/internal/nodemonitor"
 	platformremnawave "github.com/VladMallory/ProxyMaster_v2/internal/platform/remnawave"
+	"github.com/VladMallory/ProxyMaster_v2/internal/referral"
 	"github.com/VladMallory/ProxyMaster_v2/internal/subnotification"
 	"github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/device"
 	"go.uber.org/zap"
@@ -20,11 +21,15 @@ func newWorkers(
 	panel *platformremnawave.Client,
 	sender *disttelegram.Sender,
 	devices *device.Service,
+	referrals *referral.Service,
 	logger *zap.Logger,
 ) []func(context.Context) {
 	return []func(context.Context){
 		func(ctx context.Context) {
 			devices.RunExpiryWorker(ctx, device.DefaultExpiryInterval)
+		},
+		func(ctx context.Context) {
+			referrals.RunWorker(ctx, referral.DefaultWorkerInterval)
 		},
 		func(ctx context.Context) {
 			subnotification.Run(ctx, db, panel, cfg.RemnawaveAPIKey, sender)

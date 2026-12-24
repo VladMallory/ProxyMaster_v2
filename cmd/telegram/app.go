@@ -15,6 +15,7 @@ import (
 	"github.com/VladMallory/ProxyMaster_v2/internal/autoconnect"
 	"github.com/VladMallory/ProxyMaster_v2/internal/config"
 	telegramhandler "github.com/VladMallory/ProxyMaster_v2/internal/payment/adapter/inbound/telegram"
+	referraltelegram "github.com/VladMallory/ProxyMaster_v2/internal/referral/adapter/inbound/telegram"
 	supportbtn "github.com/VladMallory/ProxyMaster_v2/internal/support/adapter/inbound/telegram"
 	"gopkg.in/telebot.v4"
 )
@@ -71,30 +72,37 @@ func newApp(cfg config.Config) (app, error) {
 	notifier := telegramhandler.NewNotifier(bot)
 	usersUseCase := newUsersUseCase(cfg, bot, panel, logger)
 	devices := newDeviceService(cfg, db, panel, logger)
+	referrals := newReferralService(cfg, db, panel, logger)
+	referralContributor := referraltelegram.NewContributor(
+		referraltelegram.NewHandler(bot, referrals),
+	)
 
 	// deadcode yookassa: временная кнопка отключения автоплатежа.
 	autopayContributor, autopayButton := newAutopayButton(ctx, cfg, db)
 	// end deadcode yookassa
 
-	paySvc, payContributor := setupPayment(ctx, cfg, db, usersUseCase, notifier, autopayButton)
+	paySvc, payContributor := setupPayment(
+		ctx, cfg, db, usersUseCase, notifier, autopayButton,
+	)
 	subContributor, userProvider := setupSubscriptions(cfg, usersUseCase)
 	deviceHandler := newDeviceHandler(cfg, devices, paySvc, notifier)
 	autoConnect := autoconnect.New(cfg.AutoConnectSub, cfg.LinkSecret)
 	registry := newRegistry(
 		subContributor,
+		referralContributor,
 		autoConnect,
 		deviceHandler,
 		payContributor,
 		autopayContributor,
 		supportbtn.NewSupportBtn(cfg.TelegramSupport),
 	)
-	setupTelegram(bot, cfg, registry, userProvider, distHandler)
+	setupTelegram(bot, cfg, registry, userProvider, referrals, distHandler)
 
 	return app{
 		bot:     bot,
 		db:      db,
 		web:     newWebServer(cfg.WebAddr, autoConnect, cfg.ProviderName),
-		workers: newWorkers(cfg, db, panel, sender, devices, logger),
+		workers: newWorkers(cfg, db, panel, sender, devices, referrals, logger),
 	}, nil
 }
 

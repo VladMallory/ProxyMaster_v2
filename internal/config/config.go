@@ -55,6 +55,16 @@ type Config struct {
 	ExtraDevicePriceRub int    `env:"EXTRA_DEVICE_PRICE"  envDefault:"50"`
 	ResetTrafficPrice   string `env:"RESET_TRAFFIC_PRICE"`
 	TrialDays           int    `env:"TRIAL_DAYS"          envDefault:"30"`
+	// ReferralCheckMegabyte порог активации реферала: сколько мегабайт
+	// должен намотать приглашённый, чтобы награды были начислены.
+	//nolint:misspell // имя env задано пользователем
+	ReferralCheckMegabyte int64 `env:"REFERAL_CHECK_MEGABYTE" envDefault:"1024"`
+	// ReferralBonusInvitedDays сколько дней получает пригласивший.
+	//nolint:misspell // имя env задано пользователем
+	ReferralBonusInvitedDays int `env:"REFERAL_BONUS_INVITED" envDefault:"90"`
+	// ReferralBonusGuestDays сколько дней получает приглашённый.
+	//nolint:misspell // имя env задано пользователем
+	ReferralBonusGuestDays int `env:"REFERAL_BONUS_GUEST" envDefault:"30"`
 	// PrintPeriod как показывать срок в тарифах: days или months.
 	PrintPeriod string `env:"PRINT_PERIOD" envDefault:"months"`
 

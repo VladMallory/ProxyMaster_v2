@@ -90,6 +90,82 @@ func Migrate(ctx context.Context, db *sql.DB) error {
     payment_id TEXT PRIMARY KEY,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 )`
+	// Рефералка: привязка «кто кого привёл» и проверка активации по трафику.
+	const referrals = `
+	CREATE TABLE IF NOT EXISTS referrals (
+    invitee_id          BIGINT PRIMARY KEY,
+    inviter_id          BIGINT NOT NULL,
+    invitee_username    TEXT,
+    invitee_name        TEXT,
+    status              TEXT NOT NULL DEFAULT 'pending',
+    activated_by        TEXT,
+    threshold_bytes     BIGINT NOT NULL,
+    activation_deadline TIMESTAMPTZ NOT NULL,
+    last_traffic_bytes  BIGINT NOT NULL DEFAULT 0,
+    last_checked_at     TIMESTAMPTZ,
+    registered_at       TIMESTAMPTZ,
+    activated_at        TIMESTAMPTZ,
+    last_error          TEXT,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT referrals_not_self CHECK (invitee_id <> inviter_id),
+    CONSTRAINT referrals_status CHECK (
+        status IN ('pending', 'activated', 'expired')
+    ),
+    CONSTRAINT referrals_activated_by CHECK (
+        activated_by IS NULL OR activated_by IN ('traffic', 'payment')
+    )
+)`
+	const referralsInviter = `
+	CREATE INDEX IF NOT EXISTS referrals_inviter_idx
+    ON referrals (inviter_id, created_at DESC)`
+	// Воркер берёт самых давно проверенных pending, чтобы свежие не голодали.
+	const referralsPending = `
+	CREATE INDEX IF NOT EXISTS referrals_pending_idx
+    ON referrals (last_checked_at) WHERE status = 'pending'`
+	// Журнал начислений: по строке на каждую сторону реферала. target_expire_at
+	// делает повторное продление идемпотентным: это абсолютная дата, а не +days.
+	const referralRewards = `
+	CREATE TABLE IF NOT EXISTS referral_rewards (
+    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    invitee_id       BIGINT NOT NULL REFERENCES referrals(invitee_id) ON DELETE CASCADE,
+    recipient_id     BIGINT NOT NULL,
+    role             TEXT NOT NULL,
+    days             SMALLINT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'pending',
+    target_expire_at TIMESTAMPTZ,
+    applied_at       TIMESTAMPTZ,
+    attempts         INT NOT NULL DEFAULT 0,
+    next_attempt_at  TIMESTAMPTZ,
+    last_error       TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT referral_rewards_role CHECK (
+        role IN ('invitee', 'inviter')
+    ),
+    CONSTRAINT referral_rewards_days CHECK (days > 0),
+    CONSTRAINT referral_rewards_status CHECK (
+        status IN ('pending', 'applied', 'failed')
+    ),
+    CONSTRAINT referral_rewards_once UNIQUE (invitee_id, role)
+)`
+	// Старые базы хранили бонус в месяцах; переводим в дни при первом запуске.
+	const referralRewardsDays = `
+	DO $$
+	BEGIN
+		IF EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_schema = current_schema()
+			  AND table_name = 'referral_rewards'
+			  AND column_name = 'months'
+		) THEN
+			ALTER TABLE referral_rewards RENAME COLUMN months TO days;
+			UPDATE referral_rewards SET days = days * 30;
+		END IF;
+	END $$`
+	const referralRewardsPending = `
+	CREATE INDEX IF NOT EXISTS referral_rewards_pending_idx
+    ON referral_rewards (next_attempt_at) WHERE status = 'pending'`
 	// Выполняем в том же ctx из main отмена старта прервёт и миграцию.
 	statements := []struct {
 		name string
@@ -102,6 +178,12 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		{"devices_to_revoke_idx", devicesToRevoke},
 		{"devices_extra_to_revoke_idx", devicesExtraToRevoke},
 		{"processed_payments", processedPayments},
+		{"referrals", referrals},
+		{"referrals_inviter_idx", referralsInviter},
+		{"referrals_pending_idx", referralsPending},
+		{"referral_rewards", referralRewards},
+		{"referral_rewards_days", referralRewardsDays},
+		{"referral_rewards_pending_idx", referralRewardsPending},
 		{"host_manager_disabled_hosts", hostManagerDisabledHosts},
 		{"host_manager_disabled_hosts_profile", hostManagerDisabledHostsProfile},
 	}
