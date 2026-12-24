@@ -66,10 +66,12 @@ func TestUserUseCase_GetOrCreateSub(t *testing.T) {
 		defaultDeviceLimit int
 		wantErr            bool
 		wantErrSubstr      string
+		wantCreated        bool
 		check              func(t *testing.T, got subdomain.User)
 	}{
 		{
-			name: "юзер не найден -> создаём нового на 30 дней",
+			name:        "юзер не найден -> создаём нового на 30 дней",
+			wantCreated: true,
 			repo: &fakeUserRepository{
 				getByUsernameFunc: func(_ context.Context, _ string) (subdomain.UserResponse, error) {
 					return subdomain.UserResponse{}, subdomain.ErrNoFindUser
@@ -203,7 +205,9 @@ func TestUserUseCase_GetOrCreateSub(t *testing.T) {
 			t.Parallel()
 
 			uc := NewUserUseCase(tt.repo, tt.defaultDeviceLimit)
-			got, err := uc.GetOrCreateSub(context.Background(), "vlad", "vlad_tg", 30, 0)
+			got, created, err := uc.GetOrCreateSub(
+				context.Background(), "vlad", "vlad_tg", 30, 0,
+			)
 
 			if tt.wantErr {
 				require.Error(t, err)
@@ -214,6 +218,7 @@ func TestUserUseCase_GetOrCreateSub(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
+			require.Equal(t, tt.wantCreated, created)
 			tt.check(t, got)
 		})
 	}

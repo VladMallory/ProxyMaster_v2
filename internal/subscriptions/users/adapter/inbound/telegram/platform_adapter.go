@@ -21,10 +21,16 @@ func (a PlatformUserAdapter) GetOrCreateSub(
 	telegramUsername string,
 	trialDays int,
 	trafficLimits int64,
-) (platformtg.UserView, error) {
-	u, err := a.uc.GetOrCreateSub(ctx, username, telegramUsername, trialDays, trafficLimits)
+) (platformtg.UserView, bool, error) {
+	u, created, err := a.uc.GetOrCreateSub(
+		ctx,
+		username,
+		telegramUsername,
+		trialDays,
+		trafficLimits,
+	)
 	if err != nil {
-		return platformtg.UserView{}, err
+		return platformtg.UserView{}, false, err
 	}
 
 	return platformtg.UserView{
@@ -32,5 +38,5 @@ func (a PlatformUserAdapter) GetOrCreateSub(
 		URL:      u.URL,
 		Device:   u.Device,
 		ExpireAt: u.ExpireAt,
-	}, nil
+	}, created, nil
 }

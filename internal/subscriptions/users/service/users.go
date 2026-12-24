@@ -44,13 +44,14 @@ func (u UserUseCase) deviceCheck(defaultDeviceLimit int) int {
 }
 
 // GetOrCreateSub получает или создает подписку пользователя.
+// created=true значит, что пользователь только что создан в панели.
 func (u UserUseCase) GetOrCreateSub(
 	ctx context.Context,
 	username string,
 	telegramUsername string,
 	trialDays int,
 	trafficLimit int64,
-) (subdomain.User, error) {
+) (subdomain.User, bool, error) {
 	resp, err := u.repo.GetByUsername(ctx, username)
 	if errors.Is(err, subdomain.ErrNoFindUser) {
 		createtUser, cerr := u.repo.CreateUser(
@@ -61,20 +62,20 @@ func (u UserUseCase) GetOrCreateSub(
 			trafficLimit,
 		)
 		if cerr != nil {
-			return subdomain.User{}, cerr
+			return subdomain.User{}, false, cerr
 		}
 
 		resp.HWIDDeviceLimit = u.deviceCheck(resp.HWIDDeviceLimit)
 
-		return createtUser, nil
+		return createtUser, true, nil
 	}
 	if err != nil {
-		return subdomain.User{}, err
+		return subdomain.User{}, false, err
 	}
 
 	expireAt, err := time.Parse(time.RFC3339, resp.ExpireAt)
 	if err != nil {
-		return subdomain.User{}, err
+		return subdomain.User{}, false, err
 	}
 
 	return subdomain.User{
@@ -84,7 +85,7 @@ func (u UserUseCase) GetOrCreateSub(
 		URL:      resp.SubscriptionURL,
 		Days:     remainingDays(resp.ExpireAt),
 		ExpireAt: expireAt,
-	}, nil
+	}, false, nil
 }
 
 // GetURL получает URL подписки пользователя.
