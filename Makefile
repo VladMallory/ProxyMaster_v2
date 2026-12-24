@@ -1,4 +1,4 @@
-.PHONY: run stop logs restart autopay autopay-bind dev server
+.PHONY: run stop logs restart autopay autopay-bind dev server e2e migrate-up migrate-status migrate-down migrate-version
 
 MONTHS ?= 1
 
@@ -28,3 +28,15 @@ server:
 
 e2e:
 	go test -tags=e2e ./...
+
+migrate-up:
+	go run ./cmd/migrate up
+
+migrate-status:
+	go run ./cmd/migrate status
+
+migrate-down:
+	go run ./cmd/migrate down
+
+migrate-version:
+	go run ./cmd/migrate version

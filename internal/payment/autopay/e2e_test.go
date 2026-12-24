@@ -28,6 +28,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
+	platform "github.com/VladMallory/ProxyMaster_v2/internal/platform/postgres"
 	platformremnawave "github.com/VladMallory/ProxyMaster_v2/internal/platform/remnawave"
 	usersremnawave "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/users/adapter/outbound/remnawave"
 )
@@ -241,7 +242,7 @@ func TestE2E_WorkerChargesAndExtendsRealPanel(t *testing.T) {
 	require.NoError(t, err, "контракт GET /api/users/by-username мог поменяться")
 
 	st := newStore(env.db)
-	require.NoError(t, st.Migrate(ctx))
+	require.NoError(t, platform.Migrate(ctx, env.db))
 
 	rec := record{
 		Username:      username,
@@ -288,7 +289,7 @@ func TestE2E_WorkerSkipsWhenSubscriptionIsFarAway(t *testing.T) {
 	require.NoError(t, err)
 
 	st := newStore(env.db)
-	require.NoError(t, st.Migrate(ctx))
+	require.NoError(t, platform.Migrate(ctx, env.db))
 
 	rec := record{
 		Username:      username,

@@ -42,7 +42,7 @@ func TestWithAutopay_DisabledReturnsFallback(t *testing.T) {
 	require.Same(
 		t,
 		fallback,
-		withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)),
+		withAutopay(appCfg, nil, fallbackFunc(fallback)),
 	)
 }
 
@@ -64,6 +64,6 @@ func TestWithAutopay_BrokenConfigReturnsFallback(t *testing.T) {
 	require.Same(
 		t,
 		fallback,
-		withAutopay(context.Background(), appCfg, nil, fallbackFunc(fallback)),
+		withAutopay(appCfg, nil, fallbackFunc(fallback)),
 	)
 }

@@ -24,24 +24,6 @@ func newStore(db *sql.DB) *store {
 	return &store{db: db}
 }
 
-func (s *store) Migrate(ctx context.Context) error {
-	const q = `
-	CREATE TABLE IF NOT EXISTS autopayments (
-    username           TEXT PRIMARY KEY,
-    method_id          TEXT        NOT NULL,
-    months             INTEGER     NOT NULL,
-    amount_kopecks     BIGINT      NOT NULL,
-    pending_payment_id TEXT        NOT NULL DEFAULT '',
-    pending_target     TIMESTAMPTZ,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
-)`
-
-	_, err := s.db.ExecContext(ctx, q)
-
-	return err
-}
-
 func (s *store) Save(ctx context.Context, payment record) error {
 	const q = `
 	INSERT INTO autopayments (username, method_id, months, amount_kopecks)

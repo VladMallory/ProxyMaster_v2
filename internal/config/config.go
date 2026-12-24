@@ -92,6 +92,26 @@ type HostManagerConfig struct {
 	Encoding    string `env:"ENCODING"     envDefault:"console"`
 }
 
+// DatabaseConfig env для служебных команд, которым нужна только база.
+type DatabaseConfig struct {
+	DatabaseURL string `env:"DATABASE_URL" envDefault:"postgres://app:change_me@localhost:5432/app?sslmode=disable"`
+}
+
+// LoadDatabaseURL загружает только адрес базы, чтобы миграции можно было
+// запускать отдельно от бота, без остальных обязательных переменных.
+func LoadDatabaseURL() string {
+	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Fatalln(err)
+	}
+
+	var cfg DatabaseConfig
+	if err := env.Parse(&cfg); err != nil {
+		log.Fatalln(err)
+	}
+
+	return cfg.DatabaseURL
+}
+
 // LoadHostManager загружает только настройки, нужные сервису управления хостами.
 func LoadHostManager() HostManagerConfig {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {

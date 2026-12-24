@@ -8,29 +8,8 @@ import (
 	"time"
 )
 
-func OpenDB(ctx context.Context, dsn string) (*sql.DB, error) {
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		return nil, err
-	}
-
-	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	if err := db.PingContext(pingCtx); err != nil {
-		_ = db.Close()
-
-		return nil, err
-	}
-
-	return db, nil
-}
-
 func RunWorker(ctx context.Context, cfg Config, db *sql.DB) error {
 	st := newStore(db)
-	if err := st.Migrate(ctx); err != nil {
-		return err
-	}
 
 	w := newWorker(
 		st,
@@ -59,9 +38,6 @@ func Bind(
 	}
 
 	st := newStore(db)
-	if err := st.Migrate(ctx); err != nil {
-		return err
-	}
 
 	amountKopecks := cfg.PricePerMonth * months * 100
 

@@ -78,7 +78,7 @@ func newApp(cfg config.Config) (app, error) {
 	)
 
 	// deadcode yookassa: временная кнопка отключения автоплатежа.
-	autopayContributor, autopayButton := newAutopayButton(ctx, cfg, db)
+	autopayContributor, autopayButton := newAutopayButton(cfg, db)
 	// end deadcode yookassa
 
 	paySvc, payContributor := setupPayment(

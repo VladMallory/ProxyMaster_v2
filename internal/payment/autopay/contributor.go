@@ -36,14 +36,9 @@ type Contributor struct {
 
 // NewContributor вкладчик меню: кнопка отключения автоплатежа. Собирается в
 // main и регистрируется в platform.Registry рядом с остальными кнопками.
-// Миграция идемпотентна: кнопка должна работать, даже если роутер не поднялся.
-func NewContributor(ctx context.Context, db *sql.DB) (*Contributor, error) {
-	st := newStore(db)
-	if err := st.Migrate(ctx); err != nil {
-		return nil, err
-	}
-
-	return newContributor(st), nil
+// Таблица автоплатежей создаётся общей миграцией при старте приложения.
+func NewContributor(db *sql.DB) *Contributor {
+	return newContributor(newStore(db))
 }
 
 func newContributor(st unbindStore) *Contributor {

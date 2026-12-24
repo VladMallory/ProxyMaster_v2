@@ -17,20 +17,16 @@ var _ paymentsvc.PaymentService = (*bindingPayment)(nil)
 // карта сохранилась для автоплатежа. Угадывать «подписка или нет» по сумме
 // нельзя — тарифы живут в main, и любая их правка тихо ломала бы маршрут.
 func NewRouter(
-	ctx context.Context,
 	cfg Config,
 	db *sql.DB,
-) (paymentsvc.PaymentService, error) {
+) paymentsvc.PaymentService {
 	st := newStore(db)
-	if err := st.Migrate(ctx); err != nil {
-		return nil, err
-	}
 
 	return &bindingPayment{
 		client:        newYooClient(cfg.ShopID, cfg.SecretKey, cfg.ReturnURL),
 		store:         st,
 		pricePerMonth: cfg.PricePerMonth,
-	}, nil
+	}
 }
 
 type bindingPayment struct {

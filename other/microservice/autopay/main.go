@@ -8,10 +8,9 @@ import (
 	"os/signal"
 	"syscall"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
-
 	"github.com/VladMallory/ProxyMaster_v2/internal/config"
 	"github.com/VladMallory/ProxyMaster_v2/internal/payment/autopay"
+	platform "github.com/VladMallory/ProxyMaster_v2/internal/platform/postgres"
 )
 
 func main() {
@@ -39,7 +38,7 @@ func main() {
 	)
 	defer stop()
 
-	db, err := autopay.OpenDB(ctx, cfg.DatabaseURL)
+	db, err := platform.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		log.Print(err)
 
@@ -50,6 +49,12 @@ func main() {
 			log.Printf("закрытие базы: %v", cerr)
 		}
 	}()
+
+	if err := platform.Migrate(ctx, db); err != nil {
+		log.Print(err)
+
+		return
+	}
 
 	if *username != "" {
 		if err := autopay.Bind(ctx, cfg, db, *username, *months); err != nil {

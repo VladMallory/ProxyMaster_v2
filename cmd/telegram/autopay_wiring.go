@@ -16,18 +16,17 @@ import (
 
 func init() {
 	paymentServiceFactory = func(
-		ctx context.Context,
+		_ context.Context,
 		cfg config.Config,
 		db *sql.DB,
 	) paymentsvc.PaymentService {
-		return withAutopay(ctx, cfg, db, func() paymentsvc.PaymentService {
+		return withAutopay(cfg, db, func() paymentsvc.PaymentService {
 			return newDefaultPaymentService(cfg)
 		})
 	}
 }
 
 func withAutopay(
-	ctx context.Context,
 	appCfg config.Config,
 	db *sql.DB,
 	fallback func() paymentsvc.PaymentService,
@@ -43,19 +42,11 @@ func withAutopay(
 		return fallback()
 	}
 
-	router, err := autopay.NewRouter(ctx, cfg, db)
-	if err != nil {
-		log.Printf("автоплатёж выключен: %v", err)
-
-		return fallback()
-	}
-
-	return router
+	return autopay.NewRouter(cfg, db)
 }
 
 // newAutopayButton кнопка отключения автоплатежа для меню и экрана тарифов.
 func newAutopayButton(
-	ctx context.Context,
 	appCfg config.Config,
 	db *sql.DB,
 ) (*autopay.Contributor, telegramhandler.AutopayButton) {
@@ -63,12 +54,7 @@ func newAutopayButton(
 		return nil, nil
 	}
 
-	c, err := autopay.NewContributor(ctx, db)
-	if err != nil {
-		log.Printf("кнопка автоплатежа выключена: %v", err)
-
-		return nil, nil
-	}
+	c := autopay.NewContributor(db)
 
 	return c, c
 }

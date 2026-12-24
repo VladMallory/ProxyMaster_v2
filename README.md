@@ -78,3 +78,14 @@ make server
 make stop
 ```
 
+## Миграции базы
+
+Схема обновляется автоматически при старте бота и `host_manager`: миграции лежат в `internal/platform/postgres/migrations` и встроены в бинарь. Вручную:
+
+```bash
+make migrate-status  # какие миграции применены
+make migrate-up      # применить новые
+make migrate-down    # откатить последнюю новую миграцию
+make migrate-version # текущая и последняя версия схемы
+```
+
