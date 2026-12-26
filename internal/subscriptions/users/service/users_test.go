@@ -8,6 +8,7 @@ import (
 
 	subdomain "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/users/domain"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 )
 
 type fakeUserRepository struct {
@@ -204,7 +205,7 @@ func TestUserUseCase_GetOrCreateSub(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			uc := NewUserUseCase(tt.repo, tt.defaultDeviceLimit)
+			uc := NewUserUseCase(tt.repo, tt.defaultDeviceLimit, zap.NewNop())
 			got, created, err := uc.GetOrCreateSub(
 				context.Background(), "vlad", "vlad_tg", 30, 0,
 			)
@@ -307,7 +308,7 @@ func TestUserUseCase_GetURL(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			uc := NewUserUseCase(tt.repo, tt.defaultDeviceLimit)
+			uc := NewUserUseCase(tt.repo, tt.defaultDeviceLimit, zap.NewNop())
 			got, err := uc.GetURL(context.Background(), "vlad")
 
 			if tt.wantErr {
@@ -325,7 +326,7 @@ func TestUserUseCase_GetURL(t *testing.T) {
 func TestDeviceCheck(t *testing.T) {
 	t.Parallel()
 
-	uc := NewUserUseCase(nil, 3)
+	uc := NewUserUseCase(nil, 3, zap.NewNop())
 
 	tests := []struct {
 		name string
@@ -347,7 +348,7 @@ func TestDeviceCheck(t *testing.T) {
 	t.Run("default из env тоже 0 -> возвращаем 0", func(t *testing.T) {
 		t.Parallel()
 
-		ucZero := NewUserUseCase(nil, 0)
+		ucZero := NewUserUseCase(nil, 0, zap.NewNop())
 		require.Equal(t, 0, ucZero.deviceCheck(0))
 	})
 }

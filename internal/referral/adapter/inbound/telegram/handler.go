@@ -41,7 +41,7 @@ func (h *Handler) handleMenu(c telebot.Context) error {
 	}
 
 	menu := &telebot.ReplyMarkup{}
-	btnShare := menu.URL("📤 Поделиться", shareURL(link, h.useCase.ThresholdLabel()))
+	btnShare := menu.URL("📤 Поделиться", shareURL(link))
 	btnList := menu.Data("📋 Список приглашённых", "ref_list")
 	btnBack := menu.Data("🏠 В главное меню", "users_back")
 
@@ -107,9 +107,7 @@ func (h *Handler) inviteLink(userID int64) string {
 	return fmt.Sprintf("https://t.me/%s?start=ref_%d", h.bot.Me.Username, userID)
 }
 
-func shareURL(link, threshold string) string {
-	_ = threshold
-
+func shareURL(link string) string {
 	return "https://t.me/share/url?url=" + url.QueryEscape(link)
 }
 

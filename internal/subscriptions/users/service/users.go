@@ -6,6 +6,7 @@ import (
 	"time"
 
 	subdomain "github.com/VladMallory/ProxyMaster_v2/internal/subscriptions/users/domain"
+	"go.uber.org/zap"
 )
 
 type UserRepository interface {
@@ -24,12 +25,14 @@ type UserRepository interface {
 type UserUseCase struct {
 	repo               UserRepository
 	defaultDeviceLimit int
+	log                *zap.Logger
 }
 
-func NewUserUseCase(repo UserRepository, defaultDeface int) UserUseCase {
+func NewUserUseCase(repo UserRepository, defaultDeface int, log *zap.Logger) UserUseCase {
 	return UserUseCase{
 		repo:               repo,
 		defaultDeviceLimit: defaultDeface,
+		log:                log,
 	}
 }
 
@@ -142,5 +145,11 @@ func (u UserUseCase) ExtendSubscription(
 		base = time.Now() // не даём остатку сгорать при просрочке
 	}
 
-	return u.repo.ExtendExpire(ctx, resp.ID, term.AddTo(base))
+	if err := u.repo.ExtendExpire(ctx, resp.ID, term.AddTo(base)); err != nil {
+		return err
+	}
+
+	u.log.Info("продление произошло успешно", zap.String("username", username))
+
+	return nil
 }

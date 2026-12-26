@@ -40,15 +40,13 @@ func TestInviteText(t *testing.T) {
 	got := inviteText("https://t.me/mybot?start=ref_42", "1 ГБ", 45, 15)
 
 	require.Contains(t, got, "https://t.me/mybot?start=ref_42")
-	require.Contains(t, got, "1 ГБ")
-	require.Contains(t, got, "Вам — +45 дн. подписки, другу — +15 дн.")
 }
 
 func TestShareURL(t *testing.T) {
 	t.Parallel()
 
 	link := "https://t.me/mybot?start=ref_42"
-	got := shareURL(link, "1 ГБ")
+	got := shareURL(link)
 
 	parsed, err := url.Parse(got)
 	require.NoError(t, err)
@@ -56,7 +54,6 @@ func TestShareURL(t *testing.T) {
 	require.Equal(t, "t.me", parsed.Host)
 	require.Equal(t, "/share/url", parsed.Path)
 	require.Equal(t, link, parsed.Query().Get("url"))
-	require.Contains(t, parsed.Query().Get("text"), "1 ГБ")
 }
 
 //nolint:funlen

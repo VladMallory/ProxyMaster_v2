@@ -34,7 +34,7 @@ func newUsersUseCase(
 		adminNotifier,
 	)
 
-	return userscase.NewUserUseCase(adapter, cfg.DeviceLimit)
+	return userscase.NewUserUseCase(adapter, cfg.DeviceLimit, logger)
 }
 
 func setupSubscriptions(

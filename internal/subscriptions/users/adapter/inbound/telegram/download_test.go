@@ -10,9 +10,16 @@ import (
 	"gopkg.in/telebot.v4"
 )
 
-const wantIOSRuGuide = `📌 Инструкция по смене страны в App Store:
+const wantIOSRuGuide = `📌 Инструкция по смене страны в AppStore:
 
-
+Шаг 1. Перейдите в AppStore.
+Шаг 2. Нажмите на Вашу аватарку.
+Шаг 3. Далее нажмите на Ваше Имя (почту).
+Шаг 4. Нажмите страна/регион.
+Шаг 5. Спуститесь вниз и выберите страну.
+Шаг 6. В открывшемся окне в способах оплаты поставьте "нет".
+Шаг 7. Введите адрес и номер телефона той страны, на которую меняете.
+Шаг 8. Нажмите ГОТОВО.
 
 Страна аккаунта изменена 😊`
 
@@ -72,7 +79,7 @@ func assertGuideAlbum(t *testing.T, album telebot.Album) {
 		t.Fatalf("в альбоме %d фото, ожидали 2", len(album))
 	}
 
-	for i, wantName := range []string{"1.jpg", "2.jpg"} {
+	for i, wantName := range []string{"1.jxl", "2.jxl"} {
 		photo, ok := album[i].(*telebot.Photo)
 		if !ok {
 			t.Fatalf("элемент %d: тип %T, ожидали *telebot.Photo", i, album[i])
